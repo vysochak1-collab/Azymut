@@ -2,7 +2,7 @@
 <html lang="uk"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Azymut 1.20 • 5-Coin Pro Edition (Боковик/Upthrust + Засаджені)</title>
+<title>Azymut 1.21 • 5-Coin Pro Edition (Боковик/Upthrust + Засаджені)</title>
 <style>
 
   :root {
@@ -457,6 +457,27 @@
   .sig-card.prep-card { border-left: 4px solid #f59e0b; background: linear-gradient(90deg, rgba(245,158,11,0.16) 0%, rgba(15,24,46,0.96) 100%); }
   .prep-pill { background: rgba(245,158,11,0.24); color: #fde68a; border: 1px solid #f59e0b; padding: 1.5px 6px; border-radius: 4px; font-size: 9.2px; font-weight: 900; }
 
+
+  .train-banner {
+    display: none; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    padding: 7px 12px;
+    background: linear-gradient(90deg, rgba(139,92,246,0.24) 0%, rgba(6,182,212,0.18) 100%);
+    border-bottom: 1px solid rgba(139,92,246,0.55);
+    font-size: 11px;
+  }
+  .train-banner.show { display: flex; }
+  .arch-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    padding: 5.5px 7px; border-radius: 6px; background: rgba(5,8,17,0.58);
+    border: 1px solid var(--border); cursor: pointer; transition: all 0.14s;
+  }
+  .arch-row:hover { border-color: var(--cyan); background: rgba(6,182,212,0.10); }
+  .arch-row.active-arch { border-color: #a855f7; background: rgba(139,92,246,0.16); }
+  .arch-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .arch-title { font-size: 10.2px; font-weight: 700; color: #e2e8f0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .arch-badge-win { background: rgba(16,185,129,0.22); color: #34d399; border: 1px solid rgba(16,185,129,0.5); padding: 1px 4px; border-radius: 3px; font-size: 8.8px; font-weight: 800; }
+  .arch-badge-trap { background: rgba(239,68,68,0.22); color: #fca5a5; border: 1px solid rgba(239,68,68,0.5); padding: 1px 4px; border-radius: 3px; font-size: 8.8px; font-weight: 800; }
+
 </style>
 </head>
 <body>
@@ -479,7 +500,7 @@
   <div class="brand">
     <div class="logo">
       <div class="logo-badge">◈</div>
-      <span>Azymut 1.20</span>
+      <span>Azymut 1.21</span>
     </div>
     <span class="pill pill-live" id="liveFeedPill">● WS LIVE • 0.1s (7700)</span>
     <span class="pill pill-live" id="btcRegimePill">BTC: ПАМП 🚀</span>
@@ -500,6 +521,7 @@
     <button class="btn on-cyan" id="btnSound" onclick="toggleSound()">🔊</button>
     <button class="btn on-green" id="btnTgModal" onclick="openTgModal()">✈️ TG: ON</button>
     <button class="btn on-purple" id="btnUpdateModal" onclick="openUpdateModal()" title="Перевірити та встановити оновлення програми">⬆️ Оновл.</button>
+    <button class="btn on-purple" id="btnTrainMode" onclick="toggleTrainingMode()" title="Режим спеціального навчання ШІ на синтетичних ситуаціях ринку">🎓 Полігон ШІ</button>
     <button class="btn on-amber" onclick="setTab('tournament')">🏆 Турнір</button>
     <button class="btn" onclick="exportSignalsCsv()">📥 CSV</button>
     <button class="btn on-cyan" onclick="reconnectAllFeeds()" title="Перепідключити WebSocket та оновити дані">🔄 Оновити</button>
@@ -614,6 +636,18 @@
       <div class="m-box"><div class="m-lbl">Keltner / Donchian</div><div class="m-val" id="mKeltner">51939.8</div><div class="m-sub" id="mDonchian">D20: 40797.1–56445.7</div></div>
       <div class="m-box"><div class="m-lbl">RSI(14) / ATR%</div><div class="m-val" id="mRsiAtr">RSI 41 / 4.60%</div><div class="m-sub" id="mAdxState">ADX 52.7</div></div>
       <div class="m-box"><div class="m-lbl">OI / Агрег. L/S (Δ)</div><div class="m-val" id="mOI">$3.23B</div><div class="m-sub" id="mFunding">Fund: -0.0064%</div></div>
+    </div>
+
+        <div class="train-banner" id="trainModeBanner">
+      <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+        <span class="pill pill-vp">🎓 РЕЖИМ НАВЧАННЯ (СИНТЕТИЧНИЙ ГРАФІК)</span>
+        <b id="trainChartTitle" style="color:#fff;">Оберіть сценарій праворуч</b>
+        <span id="trainAiVerdict" class="conf-green">—</span>
+      </div>
+      <div style="display:flex;gap:5px;">
+        <button class="btn on-cyan" style="padding:3px 7px;font-size:10px;" onclick="previewSynthScenario(state.synth.activeArchId, true)">🎲 Нова варіація</button>
+        <button class="btn on-green" style="padding:3px 7px;font-size:10px;" onclick="exitTrainingMode()">📡 Живий ринок</button>
+      </div>
     </div>
 
     <div class="chart-container" id="chartWrap">
@@ -937,7 +971,7 @@
       <button class="btn" onclick="closeUpdateModal()">✕</button>
     </h3>
     <p style="font-size:11px;color:var(--txt-dim);margin-bottom:10px;line-height:1.45">
-      Поточна версія: <b id="updCurVer" style="color:#6ee7b7">v1.20 (build 21)</b>.<br>
+      Поточна версія: <b id="updCurVer" style="color:#6ee7b7">v1.21 (build 22)</b>.<br>
       Оновлення встановлюються поверх програми <b>без видалення та без втрати досвіду ШІ</b> (як у Play Market).
     </p>
     <div class="field">
@@ -961,7 +995,7 @@
 <!-- FOOTER -->
 <footer class="footer">
   <div>
-    <b>Azymut 1.20 (5 монет):</b> BTC, ETH, SOL, HYPE, XRP із вшитими 100k OOS переможцями (PF 1.66+ / +102%) • Конвексна 🚀 Тренд-ER (Kaufman ER + 2-фазний вихід EMA20/Don10) • BTC-Щит • WakeLock.
+    <b>Azymut 1.21 (5 монет):</b> BTC, ETH, SOL, HYPE, XRP із вшитими 100k OOS переможцями (PF 1.66+ / +102%) • Конвексна 🚀 Тренд-ER (Kaufman ER + 2-фазний вихід EMA20/Don10) • BTC-Щит • WakeLock.
   </div>
   <div id="footerClock" style="font-family:var(--mono)">06.12.2026, 19:10:27</div>
 </footer>
@@ -1093,6 +1127,21 @@ const state = {
   cooldowns: {},
   mouse: { on: false, x: 0, y: 0 },
   feed: { ticks: 0, lastGlobalTickTs: 0, mode: 'CONNECTING', restPollBusy: false, lastRestSyncTs: 0 },
+  trainingMode: false,
+  synth: {
+    running: false,
+    progressText: '',
+    progressPct: 0,
+    count: 4800,
+    animateChart: true,
+    trainBgToo: true,
+    activeArchId: 'clean_fvg_eq',
+    preview: null,
+    selectedIds: {},
+    beforeExam: null,
+    afterExam: null,
+    bgReport: null
+  },
   bt: {
     running: false, cancelRequested: false, progressText: '', progressPct: 0,
     tf: '1h', barsPerCoin: 3000, stratScope: 'all', useNeuralVeto: true, autoApplyProfiles: true,
@@ -1167,7 +1216,7 @@ class QuantBrainV24 {
     this.minSimAnchor = 1000;
     this.maxManualReplay = 1500;
     this.maxLiveReplay = 2500;
-    this.key = 'azymut_1_20_ultra_80_20_v1';
+    this.key = 'azymut_1_21_ultra_80_20_v1';
     this.load();
   }
 
@@ -1361,6 +1410,58 @@ class QuantBrainV24 {
       this.b1[h] -= lr * (this.mb1[h] / bc1) / (Math.sqrt(this.vb1[h] / bc2) + eps);
     }
     return { prob, loss };
+  }
+
+  trainSyntheticCurriculum(samples) {
+    // 100% зберігаємо всі реальні угоди (ручні 4x + живі 2.5x) при навчанні на Полігоні!
+    const keptManual = (this.manualReplay || []).slice(-this.maxManualReplay);
+    const keptLive = (this.liveReplay || []).slice(-this.maxLiveReplay);
+    this.initWeightsOnly();
+    if (!samples || samples.length < 12) return 0;
+
+    let steps = 0;
+    const epochs = 8;
+    const arr = samples.slice();
+    for (let ep = 1; ep <= epochs; ep++) {
+      // Перемішування Фішера-Йетса на кожній епосі
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+      }
+      const decay = 1 / (1 + (ep - 1) * 0.24);
+      for (let i = 0; i < arr.length; i++) {
+        const s = arr[i];
+        this.stepOne(s.x, s.y, 0.72 * decay);
+        steps++;
+      }
+      // Підмішуємо реальні угоди з вищою вагою, щоб живий досвід був пріоритетним
+      for (let l = 0; l < keptLive.length; l++) {
+        this.stepOne(keptLive[l].x, keptLive[l].y, 1.15 * decay);
+        steps++;
+      }
+      for (let m = 0; m < keptManual.length; m++) {
+        this.stepOne(keptManual[m].x, keptManual[m].y, 1.60 * decay);
+        steps++;
+      }
+    }
+
+    // Оновлюємо захищений 50/50 якір симуляції (мінімум 1 000 угод)
+    const simCap = Math.max(this.minSimAnchor, this.totalCapacity - (keptManual.length + keptLive.length));
+    const winsPool = samples.filter(s => s.y >= 0.5);
+    const lossPool = samples.filter(s => s.y < 0.5);
+    const halfCap = Math.floor(simCap / 2);
+    const balancedSim = [];
+    for (let i = 0; i < halfCap; i++) {
+      if (winsPool.length) balancedSim.push({ x: this.clampVec(winsPool[i % winsPool.length].x), y: 1, t: 's' });
+      if (lossPool.length) balancedSim.push({ x: this.clampVec(lossPool[i % lossPool.length].x), y: 0, t: 's' });
+    }
+    this.simReplay = balancedSim.slice(-simCap);
+    this.manualReplay = keptManual;
+    this.liveReplay = keptLive;
+    this.pretrainSteps = steps;
+    this.enforce8020Balance();
+    this.save();
+    return steps;
   }
 
   trainBatch(samples) {
@@ -1589,7 +1690,7 @@ function saveTrainedHtmlFile() {
     const baked = docHtml.replace(markerRe, `/*__BAKED_BRAIN_START__*/${payload}/*__BAKED_BRAIN_END__*/`);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([baked], { type: 'text/html;charset=utf-8' }));
-    a.download = `azymut_1_20_${nn.meta.tf || state.tf}_${nn.meta.candlesAnalyzed || 'saved'}.html`;
+    a.download = `azymut_1_21_${nn.meta.tf || state.tf}_${nn.meta.candlesAnalyzed || 'saved'}.html`;
     a.click();
     addLog('💾 Індивідуальні стратегії всіх 5 монет + ШІ вшито у новий HTML-файл!', 'SAVE', 'ok');
   } catch (e) { addLog('Помилка збереження HTML: ' + e.message, 'SAVE', 'err'); }
@@ -1598,7 +1699,7 @@ function saveTrainedHtmlFile() {
 function exportBrainJson() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(nn.exportPayload(), null, 2)], { type: 'application/json' }));
-  a.download = `azymut_1_20_profiles_${new Date().toISOString().slice(0,10)}.json`;
+  a.download = `azymut_1_21_profiles_${new Date().toISOString().slice(0,10)}.json`;
   a.click();
   addLog('📤 Індивідуальні профілі та ваги ШІ експортовано у JSON.', 'SAVE', 'ok');
 }
@@ -1733,7 +1834,7 @@ function exportSignalsCsv() {
   ].join(','));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([[h.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' }));
-  a.download = `azymut_1_20_journal_${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = `azymut_1_21_journal_${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
 }
 
@@ -1843,7 +1944,7 @@ async function sendTelegram(text, isTest = false) {
     return false;
   }
 }
-function testTelegram() { saveTgConfig(); sendTelegram(`✅ <b>Azymut 1.20 (Box-Trap + Засаджені)</b> підключено!`, true); }
+function testTelegram() { saveTgConfig(); sendTelegram(`✅ <b>Azymut 1.21 (Box-Trap + Засаджені)</b> підключено!`, true); }
 
 
 
@@ -4382,6 +4483,11 @@ function drawChart() {
   const ctx = canvas.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.fillStyle = '#060a14'; ctx.fillRect(0, 0, W, H);
 
+  if (state.trainingMode && state.synth && state.synth.preview) {
+    drawSyntheticChart(ctx, W, H, state.synth.preview);
+    return;
+  }
+
   const sym = state.selected, c = state.coins[sym];
   const viewCount = 110, startIdx = Math.max(0, c.candles.length - viewCount);
   const candles = c.candles.slice(startIdx);
@@ -5043,6 +5149,13 @@ function renderRightTab() {
           <button class="btn on-purple" style="justify-content:center;font-size:9.8px;padding:5px" onclick="importBrainJson()">📥 Імпорт</button>
         </div>
       </div>
+      <div class="strat-card" style="border-color:rgba(139,92,246,0.65);background:linear-gradient(180deg,rgba(139,92,246,0.16) 0%,rgba(15,24,46,0.96) 100%);">
+        <div style="font-weight:800;color:#d8b4fe;margin-bottom:4px;">🎓 Режим Навчання — Полігон ШІ (Синтетичні графіки)</div>
+        <div style="font-size:9.8px;color:var(--txt-dim);line-height:1.4;margin-bottom:6px;">
+          Спеціальний тренажер із <b>12 контрастними сценаріями ринку</b> (чисті пробої/FVG/заколи vs пастки/IFVG/обвали BTC). Навчає обидва ШІ за 2 секунди без стирання реальних угод!
+        </div>
+        <button class="btn on-purple" style="width:100%;justify-content:center;padding:7px;font-size:10.8px;" onclick="enterTrainingMode()">🎓 Перейти в Полігон ШІ (Навчання)</button>
+      </div>
       <div class="strat-card" style="border-color:rgba(6,182,212,0.55);background:linear-gradient(180deg,rgba(6,182,212,0.12) 0%,rgba(15,24,46,0.96) 100%);">
         <div style="font-weight:800;color:#67e8f9;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;">
           <span>📲 Перенос ШІ + Програми на інший телефон</span>
@@ -5073,6 +5186,8 @@ function renderRightTab() {
         }).join('')}
       </div>
     `;
+  } else if (state.tab === 'training') {
+    box.innerHTML = renderTrainingTabHtml();
   } else {
     box.innerHTML = state.logs.map(l => `
       <div class="thought-row">
@@ -5236,7 +5351,7 @@ function forceAnalyzeAll() {
   COINS.forEach(m => evaluateCoinLive(m.sym, 'manual'));
   renderCoins(); renderMetricsAndLower(); drawChart(); renderRightTab();
 }
-function saveSignals() { try { localStorage.setItem('azymut_1_20_sigs_v1', JSON.stringify(state.signals.slice(0, 80))); } catch {} }
+function saveSignals() { try { localStorage.setItem('azymut_1_21_sigs_v1', JSON.stringify(state.signals.slice(0, 80))); } catch {} }
 
 function syncBgSignalsFromAndroid(manual = false) {
   if (!window.AndroidBridge || typeof AndroidBridge.getBgSignalsJson !== 'function') {
@@ -5293,12 +5408,12 @@ window.openSignalsTabFromPush = () => {
   setTab('signals');
 };
 
-function loadSignals() { try { const r = localStorage.getItem('azymut_1_20_sigs_v1'); if (r) state.signals = JSON.parse(r).filter(s => !!state.coins[s.sym]); } catch {} }
+function loadSignals() { try { const r = localStorage.getItem('azymut_1_21_sigs_v1'); if (r) state.signals = JSON.parse(r).filter(s => !!state.coins[s.sym]); } catch {} }
 function resetNeuralNet() {
   if (!confirm('Скинути індивідуальні профілі, ваги ШІ та історію сигналів?')) return;
   nn.reset(); state.signals = []; state.cooldowns = {};
   state.riskRuntime = { dayKey: new Date().toISOString().slice(0, 10), dailyPnlUsd: 0, dailyPnlPct: 0, consecSL: 0, locked: false, lockReason: '' };
-  saveRiskState(); try { localStorage.removeItem('azymut_1_20_sigs_v1'); if (window.AndroidBridge && AndroidBridge.clearBgSignals) AndroidBridge.clearBgSignals(); } catch {}
+  saveRiskState(); try { localStorage.removeItem('azymut_1_21_sigs_v1'); if (window.AndroidBridge && AndroidBridge.clearBgSignals) AndroidBridge.clearBgSignals(); } catch {}
   updateBrainPill();
   COINS.forEach(m => computeAllAnalytics(m.sym));
   updateAllBtcCouplings();
@@ -5325,7 +5440,7 @@ async function boot() {
   });
   window.addEventListener('online', () => reconnectAllFeeds());
 
-  addLog('Запуск Azymut 1.20 (5 монет: BTC, ETH, SOL, HYPE, XRP • Вшиті 100k OOS профілі • Конвексний 🚀 Тренд-ER + BTC-Щит).', 'SYS', 'ok');
+  addLog('Запуск Azymut 1.21 (5 монет: BTC, ETH, SOL, HYPE, XRP • Вшиті 100k OOS профілі • Конвексний 🚀 Тренд-ER + BTC-Щит).', 'SYS', 'ok');
   renderCoins(); renderRightTab();
 
   setInterval(() => {
@@ -5359,8 +5474,8 @@ async function boot() {
    12. PORTABLE AI + APK TRANSFER & PLAY-STORE-STYLE IN-APP AUTO-UPDATER
    ============================================================================ */
 const updaterState = {
-  versionName: '1.20',
-  versionCode: 21,
+  versionName: '1.21',
+  versionCode: 22,
   repo: '',
   latestApkUrl: '',
   latestVersion: '',
@@ -5530,6 +5645,623 @@ window.onAppUpdateProgress = (pct, msg) => {
   if (pt) pt.textContent = msg;
   if (pct >= 100 && btn) btn.disabled = false;
 };
+
+
+/* ============================================================================
+   13. DEDICATED AI TRAINING MODE — «ПОЛІГОН ШІ» (12 SYNTHETIC MARKET SCENARIOS)
+       Generates calibrated synthetic charts & contrastive feature distributions
+       (6 Clean Setups vs 6 Hard Market Traps) to train BOTH WebView & Android AI!
+   ============================================================================ */
+const SYNTH_ARCHETYPES = [
+  { id: 'clean_break_ls',    win: true,  tag: 'Боковик',  title: 'Ідеальний пробій боковика + L/S ривок', desc: 'Стиснення у флеті, імпульсний вихід на обʼємі, ΔL/S▲, CVD і HTF за трендом.' },
+  { id: 'trap_upthrust',     win: false, tag: 'Пастка',   title: 'Хибний пробій (Upthrust / Spring)',      desc: 'Прокол межі боковика на слабкому обʼємі, довга тінь, L/S та CVD дивергують проти.' },
+  { id: 'clean_fvg_eq',      win: true,  tag: 'FVG+L/S',  title: 'Чистий FVG 50% EQ + L/S + Стакан',      desc: 'Плавний відкат до 50% EQ зони FVG, 3m тригер, різкий ривок Агрег. L/S і підтримка стакана.' },
+  { id: 'trap_ifvg_pierce',  win: false, tag: 'Пастка',   title: 'Прошивання FVG (Інверсний IFVG)',       desc: 'Ціна пробиває FVG повним тілом без реакції, L/S і CVD тиснуть наскрізь проти зони.' },
+  { id: 'clean_sweep_fvg',   win: true,  tag: 'Засаджені',title: 'Засаджені (Sweep) + FVG викуп',         desc: 'Збір стопів за локальним лоу/хаєм прямо в зоні FVG, швидкий викуп на обʼємі і розворот L/S.' },
+  { id: 'trap_knife_catch',  win: false, tag: 'Пастка',   title: 'Ловля ножів проти сильного тренду',     desc: 'Спроба впіймати дно на панічному дампі проти 1h/4h/1D тренду та обвалу BTC.' },
+  { id: 'clean_htf_choch',   win: true,  tag: 'Структура',title: 'Злам структури ТФ + Старший ТФ (BOS)',  desc: 'Синхронний CHoCH/BOS робочого і старшого ТФ із ростом ADX та підтвердженням L/S.' },
+  { id: 'trap_chop_whipsaw', win: false, tag: 'Пастка',   title: 'Пила у мертвому флеті (Choppy)',        desc: 'Низький ADX, мертвий обʼєм, нульові CVD і L/S — зона зливу на комісіях та стопах.' },
+  { id: 'clean_btc_hype',    win: true,  tag: 'BTC/HYPE', title: 'Альткоїн по тренду BTC / Незал. HYPE',  desc: 'Сильний альткоїн при бичачому BTC (високий RS) або чистий незалежний імпульс HYPE.' },
+  { id: 'trap_vs_btc_crash', win: false, tag: 'Пастка',   title: 'Альткоїн проти обвалу BTC',             desc: 'Локальний сетап по альту, але BTC падає (r > 0.75) — ринок потягне позицію по стопу.' },
+  { id: 'clean_pullback_3m', win: true,  tag: 'Відкат',   title: 'Здоровий відкат за трендом + 3m вхід',  desc: 'Спокійний відкат до EMA20/50 без перегріву RSI, точний розворот на 3m та повернення L/S.' },
+  { id: 'trap_fomo_top',     win: false, tag: 'Пастка',   title: 'Перегрітий FOMO-вхід на піку',          desc: 'Вхід після 5+ свічок підряд (RSI екстремум), відрив від EMA20, ΔL/S вже падає.' }
+];
+
+SYNTH_ARCHETYPES.forEach(a => { state.synth.selectedIds[a.id] = true; });
+
+function synthGauss() {
+  const u1 = Math.max(1e-7, Math.random()), u2 = Math.random();
+  return Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+}
+function synthVal(mean, std, lo = -1.0, hi = 1.0) {
+  return Number(Math.max(lo, Math.min(hi, mean + synthGauss() * std)).toFixed(3));
+}
+
+/**
+ * Генерує 20-факторний вектор, на 100% сумісний із build12QuantFeatures() у WebView:
+ * [0]ema200, [1]ema50, [2]adx, [3]stDir, [4]kcPos, [5]donPos, [6]rsiInv, [7]volZ,
+ * [8]btcReg, [9]btcCorr, [10]altRs, [11]cvd, [12]entry3m, [13]htf1h, [14]htf1d,
+ * [15]lsRatio, [16]lsDelta, [17]fvgScore, [18]curBreak, [19]htfBreak
+ */
+function generateSynthFeatureVector20(archId) {
+  const f = new Array(20).fill(0);
+  switch (archId) {
+    case 'clean_break_ls':
+      f[0] = synthVal(0.62, 0.22);  f[1] = synthVal(0.68, 0.18);  f[2] = synthVal(0.58, 0.20);
+      f[3] = 1.0;                   f[4] = synthVal(0.75, 0.16);  f[5] = synthVal(0.84, 0.14);
+      f[6] = synthVal(-0.22, 0.16); f[7] = synthVal(0.65, 0.18);  f[8] = synthVal(0.72, 0.22);
+      f[9] = synthVal(0.70, 0.16, 0, 1); f[10] = synthVal(0.45, 0.22); f[11] = synthVal(0.68, 0.18);
+      f[12] = 1.0;                  f[13] = 1.0;                  f[14] = synthVal(0.70, 0.35);
+      f[15] = synthVal(0.55, 0.18); f[16] = synthVal(0.78, 0.16); f[17] = synthVal(0.15, 0.20, 0, 1);
+      f[18] = 1.0;                  f[19] = synthVal(0.65, 0.35);
+      break;
+    case 'trap_upthrust':
+      f[0] = synthVal(-0.15, 0.30); f[1] = synthVal(0.10, 0.25);  f[2] = synthVal(-0.15, 0.22);
+      f[3] = synthVal(-0.40, 0.45); f[4] = synthVal(0.55, 0.20);  f[5] = synthVal(0.72, 0.18);
+      f[6] = synthVal(-0.48, 0.18); f[7] = synthVal(-0.28, 0.22); f[8] = synthVal(-0.25, 0.30);
+      f[9] = synthVal(0.72, 0.15, 0, 1); f[10] = synthVal(-0.25, 0.24); f[11] = synthVal(-0.55, 0.20);
+      f[12] = -1.0;                 f[13] = synthVal(-0.65, 0.35); f[14] = synthVal(-0.30, 0.40);
+      f[15] = synthVal(-0.40, 0.20); f[16] = synthVal(-0.68, 0.18); f[17] = 0.0;
+      f[18] = -0.5;                 f[19] = synthVal(-0.45, 0.35);
+      break;
+    case 'clean_fvg_eq':
+      f[0] = synthVal(0.55, 0.22);  f[1] = synthVal(0.45, 0.20);  f[2] = synthVal(0.42, 0.20);
+      f[3] = 1.0;                   f[4] = synthVal(0.10, 0.22);  f[5] = synthVal(0.25, 0.25);
+      f[6] = synthVal(0.18, 0.18);  f[7] = synthVal(0.48, 0.20);  f[8] = synthVal(0.62, 0.25);
+      f[9] = synthVal(0.65, 0.18, 0, 1); f[10] = synthVal(0.35, 0.22); f[11] = synthVal(0.60, 0.18);
+      f[12] = 1.0;                  f[13] = 1.0;                  f[14] = synthVal(0.65, 0.35);
+      f[15] = synthVal(0.62, 0.18); f[16] = synthVal(0.84, 0.14); f[17] = 1.0;
+      f[18] = synthVal(0.65, 0.35); f[19] = synthVal(0.50, 0.40);
+      break;
+    case 'trap_ifvg_pierce':
+      f[0] = synthVal(-0.10, 0.30); f[1] = synthVal(-0.35, 0.22); f[2] = synthVal(0.45, 0.22);
+      f[3] = -1.0;                  f[4] = synthVal(-0.55, 0.20); f[5] = synthVal(-0.48, 0.22);
+      f[6] = synthVal(0.35, 0.22);  f[7] = synthVal(0.52, 0.22);  f[8] = synthVal(-0.55, 0.25);
+      f[9] = synthVal(0.72, 0.16, 0, 1); f[10] = synthVal(-0.40, 0.22); f[11] = synthVal(-0.74, 0.16);
+      f[12] = -1.0;                 f[13] = -1.0;                 f[14] = synthVal(-0.40, 0.35);
+      f[15] = synthVal(-0.58, 0.18); f[16] = synthVal(-0.80, 0.16); f[17] = 1.0; // FVG зона є, але потік прошиває її!
+      f[18] = -1.0;                 f[19] = synthVal(-0.60, 0.35);
+      break;
+    case 'clean_sweep_fvg':
+      f[0] = synthVal(0.42, 0.25);  f[1] = synthVal(0.20, 0.24);  f[2] = synthVal(0.32, 0.22);
+      f[3] = synthVal(0.55, 0.40);  f[4] = synthVal(-0.22, 0.22); f[5] = synthVal(-0.55, 0.22);
+      f[6] = synthVal(0.42, 0.18);  f[7] = synthVal(0.75, 0.18);  f[8] = synthVal(0.48, 0.28);
+      f[9] = synthVal(0.64, 0.18, 0, 1); f[10] = synthVal(0.32, 0.24); f[11] = synthVal(0.65, 0.18);
+      f[12] = 1.0;                  f[13] = synthVal(0.65, 0.35); f[14] = synthVal(0.45, 0.40);
+      f[15] = synthVal(0.48, 0.20); f[16] = synthVal(0.72, 0.18); f[17] = synthVal(0.90, 0.12, 0.4, 1);
+      f[18] = synthVal(0.75, 0.30); f[19] = synthVal(0.35, 0.40);
+      break;
+    case 'trap_knife_catch':
+      f[0] = synthVal(-0.78, 0.16); f[1] = synthVal(-0.82, 0.14); f[2] = synthVal(0.72, 0.18);
+      f[3] = -1.0;                  f[4] = synthVal(-0.85, 0.12); f[5] = synthVal(-0.92, 0.08);
+      f[6] = synthVal(0.75, 0.14);  f[7] = synthVal(0.62, 0.20);  f[8] = synthVal(-0.95, 0.14);
+      f[9] = synthVal(0.82, 0.12, 0, 1); f[10] = synthVal(-0.65, 0.20); f[11] = synthVal(-0.78, 0.16);
+      f[12] = -1.0;                 f[13] = -1.0;                 f[14] = -1.0;
+      f[15] = synthVal(-0.55, 0.20); f[16] = synthVal(-0.72, 0.18); f[17] = synthVal(0.20, 0.20, 0, 1);
+      f[18] = -1.0;                 f[19] = -1.0;
+      break;
+    case 'clean_htf_choch':
+      f[0] = synthVal(0.45, 0.26);  f[1] = synthVal(0.58, 0.20);  f[2] = synthVal(0.55, 0.20);
+      f[3] = 1.0;                   f[4] = synthVal(0.52, 0.20);  f[5] = synthVal(0.65, 0.20);
+      f[6] = synthVal(-0.15, 0.18); f[7] = synthVal(0.55, 0.20);  f[8] = synthVal(0.68, 0.24);
+      f[9] = synthVal(0.68, 0.16, 0, 1); f[10] = synthVal(0.48, 0.22); f[11] = synthVal(0.62, 0.18);
+      f[12] = 1.0;                  f[13] = 1.0;                  f[14] = synthVal(0.55, 0.38);
+      f[15] = synthVal(0.50, 0.18); f[16] = synthVal(0.68, 0.18); f[17] = synthVal(0.40, 0.30, 0, 1);
+      f[18] = 1.0;                  f[19] = 1.0;
+      break;
+    case 'trap_chop_whipsaw':
+      f[0] = synthVal(0.0, 0.15);   f[1] = synthVal(0.0, 0.14);   f[2] = synthVal(-0.68, 0.18);
+      f[3] = synthVal(0.0, 0.35);   f[4] = synthVal(0.05, 0.18);  f[5] = synthVal(0.0, 0.22);
+      f[6] = synthVal(0.0, 0.15);   f[7] = synthVal(-0.55, 0.18); f[8] = synthVal(0.0, 0.20);
+      f[9] = synthVal(0.55, 0.20, 0, 1); f[10] = synthVal(0.0, 0.15); f[11] = synthVal(-0.04, 0.16);
+      f[12] = synthVal(0.0, 0.35);  f[13] = 0.0;                  f[14] = 0.0;
+      f[15] = synthVal(0.0, 0.14);  f[16] = synthVal(-0.06, 0.14); f[17] = synthVal(0.10, 0.15, 0, 1);
+      f[18] = 0.0;                  f[19] = 0.0;
+      break;
+    case 'clean_btc_hype': {
+      const isHype = Math.random() < 0.5;
+      f[0] = synthVal(0.65, 0.20);  f[1] = synthVal(0.62, 0.18);  f[2] = synthVal(0.60, 0.18);
+      f[3] = 1.0;                   f[4] = synthVal(0.58, 0.20);  f[5] = synthVal(0.66, 0.18);
+      f[6] = synthVal(-0.18, 0.16); f[7] = synthVal(0.60, 0.18);  f[8] = isHype ? 0.0 : synthVal(0.90, 0.10);
+      f[9] = isHype ? synthVal(0.05, 0.05, 0, 0.2) : synthVal(0.82, 0.10, 0.5, 1);
+      f[10] = synthVal(0.68, 0.18); f[11] = synthVal(0.66, 0.18);
+      f[12] = 1.0;                  f[13] = 1.0;                  f[14] = synthVal(0.75, 0.30);
+      f[15] = synthVal(0.58, 0.18); f[16] = synthVal(0.75, 0.16); f[17] = synthVal(0.55, 0.35, 0, 1);
+      f[18] = synthVal(0.80, 0.25); f[19] = synthVal(0.70, 0.35);
+      break;
+    }
+    case 'trap_vs_btc_crash':
+      // Локально альткоїн може здаватись непоганим, але BTC падає при високій кореляції!
+      f[0] = synthVal(0.12, 0.25);  f[1] = synthVal(0.15, 0.24);  f[2] = synthVal(0.25, 0.24);
+      f[3] = synthVal(0.20, 0.45);  f[4] = synthVal(0.20, 0.25);  f[5] = synthVal(0.25, 0.28);
+      f[6] = synthVal(0.05, 0.20);  f[7] = synthVal(0.12, 0.24);  f[8] = synthVal(-1.0, 0.10, -1.2, -0.7);
+      f[9] = synthVal(0.86, 0.08, 0.65, 1.0); f[10] = synthVal(-0.55, 0.22); f[11] = synthVal(-0.18, 0.24);
+      f[12] = synthVal(-0.45, 0.40); f[13] = synthVal(-0.55, 0.35); f[14] = synthVal(-0.45, 0.35);
+      f[15] = synthVal(-0.22, 0.22); f[16] = synthVal(-0.38, 0.22); f[17] = synthVal(0.15, 0.20, 0, 1);
+      f[18] = synthVal(-0.30, 0.40); f[19] = synthVal(-0.60, 0.35);
+      break;
+    case 'clean_pullback_3m':
+      f[0] = synthVal(0.72, 0.16);  f[1] = synthVal(0.55, 0.18);  f[2] = synthVal(0.52, 0.18);
+      f[3] = 1.0;                   f[4] = synthVal(0.15, 0.20);  f[5] = synthVal(0.32, 0.22);
+      f[6] = synthVal(0.10, 0.16);  f[7] = synthVal(0.42, 0.20);  f[8] = synthVal(0.68, 0.22);
+      f[9] = synthVal(0.68, 0.16, 0, 1); f[10] = synthVal(0.40, 0.20); f[11] = synthVal(0.55, 0.18);
+      f[12] = 1.0;                  f[13] = 1.0;                  f[14] = 1.0;
+      f[15] = synthVal(0.45, 0.18); f[16] = synthVal(0.65, 0.18); f[17] = synthVal(0.65, 0.28, 0, 1);
+      f[18] = synthVal(0.55, 0.35); f[19] = synthVal(0.45, 0.38);
+      break;
+    default: // trap_fomo_top
+      f[0] = synthVal(0.85, 0.14);  f[1] = synthVal(0.88, 0.12);  f[2] = synthVal(0.65, 0.20);
+      f[3] = 1.0;                   f[4] = synthVal(0.95, 0.08);  f[5] = synthVal(0.96, 0.06);
+      f[6] = synthVal(-0.88, 0.10); // СИЛЬНИЙ ПЕРЕГРІВ RSI > 80!
+      f[7] = synthVal(0.10, 0.24);  f[8] = synthVal(0.15, 0.28);
+      f[9] = synthVal(0.65, 0.18, 0, 1); f[10] = synthVal(-0.10, 0.24); f[11] = synthVal(-0.42, 0.20);
+      f[12] = -1.0;                 f[13] = synthVal(0.25, 0.35); f[14] = synthVal(0.15, 0.35);
+      f[15] = synthVal(0.70, 0.18); // натовп набився в FOMO
+      f[16] = synthVal(-0.62, 0.18); // ΔL/S вже різко падає!
+      f[17] = 0.0;
+      f[18] = -0.5;                 f[19] = 0.0;
+      break;
+  }
+  return f;
+}
+
+/**
+ * Генерує наочний 55-свічковий синтетичний графік для конкретного архетипу,
+ * щоб показати його прямо на головному Canvas під час навчання у Полігоні ШІ.
+ */
+function buildSyntheticVisualScenario(archId) {
+  const arch = SYNTH_ARCHETYPES.find(a => a.id === archId) || SYNTH_ARCHETYPES[0];
+  const dir = Math.random() < 0.5 ? 'LONG' : 'SHORT';
+  const sgn = dir === 'LONG' ? 1 : -1;
+  const candles = [];
+  let p = 100.0;
+  let boxHi = null, boxLo = null, fvg = null, sweepLvl = null;
+
+  for (let i = 0; i < 55; i++) {
+    let delta = synthGauss() * 0.22;
+    let vol = 100 + Math.random() * 40;
+    let wickUp = Math.abs(synthGauss()) * 0.18 + 0.06;
+    let wickDn = Math.abs(synthGauss()) * 0.18 + 0.06;
+
+    if (archId === 'clean_break_ls' || archId === 'trap_upthrust') {
+      if (i < 16) delta += 0.10 * sgn;
+      else if (i < 48) delta = ((100 + 1.6 * sgn - p) * 0.32) + synthGauss() * 0.35; // боковик
+      else if (i === 48) {
+        boxHi = Math.max(...candles.slice(18, 48).map(c => c.h));
+        boxLo = Math.min(...candles.slice(18, 48).map(c => c.l));
+      }
+      if (i >= 48) {
+        if (archId === 'clean_break_ls') {
+          delta = (i === 50 ? 1.25 : 0.42) * sgn;
+          vol = i === 50 ? 290 : 190;
+        } else {
+          if (i === 50) { delta = 0.95 * sgn; vol = 85; if (sgn > 0) wickUp = 1.1; else wickDn = 1.1; }
+          else if (i > 50) { delta = -0.78 * sgn; vol = 220; }
+        }
+      }
+    } else if (archId === 'clean_fvg_eq' || archId === 'trap_ifvg_pierce') {
+      if (i < 22) delta += 0.08 * sgn;
+      else if (i === 28) { delta = 1.85 * sgn; vol = 280; wickUp = 0.08; wickDn = 0.08; } // Імпульсна свічка FVG
+      else if (i > 29 && i < 47) { delta = -0.14 * sgn + synthGauss() * 0.14; vol = 90; } // Відкат до FVG
+      else if (i >= 47) {
+        if (archId === 'clean_fvg_eq') {
+          delta = (i === 48 ? 0.90 : 0.48) * sgn; vol = 240;
+        } else {
+          delta = -0.82 * sgn; vol = 260; // Прошивання IFVG наскрізь!
+        }
+      }
+    } else if (archId === 'clean_sweep_fvg') {
+      if (i < 35) delta += 0.06 * sgn + synthGauss() * 0.25;
+      else if (i < 47) delta = -0.18 * sgn + synthGauss() * 0.16;
+      else if (i === 47) {
+        sweepLvl = sgn > 0 ? Math.min(...candles.slice(25, 47).map(c => c.l)) : Math.max(...candles.slice(25, 47).map(c => c.h));
+        delta = 0.55 * sgn;
+        if (sgn > 0) wickDn = 1.35; else wickUp = 1.35;
+        vol = 310;
+      } else { delta = 0.52 * sgn; vol = 210; }
+    } else if (archId === 'trap_knife_catch' || archId === 'trap_vs_btc_crash') {
+      delta = -0.34 * sgn + synthGauss() * 0.22;
+      if (i >= 48) { delta = -0.72 * sgn; vol = 260; }
+    } else if (archId === 'clean_htf_choch' || archId === 'clean_btc_hype' || archId === 'clean_pullback_3m') {
+      if (i < 24) delta = (archId === 'clean_htf_choch' ? -0.12 : 0.22) * sgn + synthGauss() * 0.20;
+      else if (i < 40) delta = (archId === 'clean_pullback_3m' ? -0.10 : 0.20) * sgn + synthGauss() * 0.18;
+      else { delta = 0.44 * sgn + synthGauss() * 0.14; vol = 210; }
+    } else if (archId === 'trap_chop_whipsaw') {
+      delta = Math.sin(i * 0.9) * 0.42 + synthGauss() * 0.28;
+      vol = 65 + Math.random() * 25;
+    } else { // trap_fomo_top
+      if (i < 36) delta = 0.16 * sgn + synthGauss() * 0.15;
+      else if (i < 50) { delta = 0.52 * sgn; vol = 180; }
+      else { delta = -0.75 * sgn; vol = 240; }
+    }
+
+    const o = p, c = Math.max(50, o + delta);
+    const h = Math.max(o, c) + wickUp, l = Math.min(o, c) - wickDn;
+    candles.push({ o, h, l, c, v: vol });
+    p = c;
+  }
+
+  // Побудова зони FVG для FVG-сценаріїв
+  if (archId === 'clean_fvg_eq' || archId === 'trap_ifvg_pierce' || archId === 'clean_sweep_fvg') {
+    const idx = archId === 'clean_sweep_fvg' ? 42 : 28;
+    const c1 = candles[idx - 1], c3 = candles[idx + 1];
+    const lo = Math.min(c1.h, c3.l), hi = Math.max(c1.h, c3.l);
+    if (hi - lo > 0.15) fvg = { dir, lo, hi, eq: (lo + hi) * 0.5, idx };
+    else fvg = { dir, lo: candles[idx].o, hi: candles[idx].c, eq: (candles[idx].o + candles[idx].c) * 0.5, idx };
+    if (fvg.lo > fvg.hi) { const t = fvg.lo; fvg.lo = fvg.hi; fvg.hi = t; }
+  }
+
+  const entryIdx = 50;
+  const entry = candles[entryIdx].c;
+  const sl = dir === 'LONG' ? entry - 1.45 : entry + 1.45;
+  const tp = dir === 'LONG' ? entry + 3.20 : entry - 3.20;
+  const feats = generateSynthFeatureVector20(archId);
+  const prob = nn.forward(feats).prob;
+  const confPct = Math.round(prob * 100);
+  const correct = arch.win ? (prob >= 0.55) : (prob <= 0.45);
+
+  const lsRatio = (1.0 + feats[15] * 0.35 * sgn).toFixed(2);
+  const lsDelta = (feats[16] * 0.08 * sgn);
+  const btcText = feats[8] > 0.4 ? 'BTC: BULL▲' : feats[8] < -0.5 ? 'BTC: CRASH⚡' : 'BTC: FLAT═';
+
+  return {
+    arch, dir, candles, entryIdx, entry, sl, tp, boxHi, boxLo, fvg, sweepLvl,
+    feats, prob, confPct, correct,
+    hud: `L/S ${lsRatio} (Δ${lsDelta >= 0 ? '+' : ''}${lsDelta.toFixed(2)}) • CVD ${feats[11] >= 0 ? '+' : ''}${(feats[11]*100).toFixed(0)}% • ${btcText}`
+  };
+}
+
+function drawSyntheticChart(ctx, W, H, sc) {
+  const candles = sc.candles;
+  const padT = 36, padB = 34, padL = 10, padR = 64;
+  const plotW = W - padL - padR, plotH = H - padT - padB;
+  let minP = Infinity, maxP = -Infinity, maxV = 1;
+  candles.forEach(k => { if (k.l < minP) minP = k.l; if (k.h > maxP) maxP = k.h; if (k.v > maxV) maxV = k.v; });
+  minP = Math.min(minP, sc.sl, sc.tp); maxP = Math.max(maxP, sc.sl, sc.tp);
+  const pad = (maxP - minP) * 0.09 || 1;
+  minP -= pad; maxP += pad;
+  const pY = v => padT + (1 - (v - minP) / (maxP - minP)) * plotH;
+  const stepX = plotW / candles.length, cw = Math.max(3, stepX * 0.62);
+
+  // Grid
+  ctx.strokeStyle = 'rgba(139,92,246,0.16)'; ctx.lineWidth = 1;
+  for (let i = 0; i <= 5; i++) {
+    const y = padT + (plotH / 5) * i;
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+  }
+
+  // Range box
+  if (sc.boxHi !== null && sc.boxLo !== null) {
+    const y1 = pY(sc.boxHi), y2 = pY(sc.boxLo);
+    ctx.fillStyle = 'rgba(59,130,246,0.10)';
+    ctx.fillRect(padL + 16 * stepX, y1, 34 * stepX, Math.max(3, y2 - y1));
+    ctx.strokeStyle = 'rgba(96,165,250,0.65)'; ctx.setLineDash([4, 3]);
+    ctx.strokeRect(padL + 16 * stepX, y1, 34 * stepX, Math.max(3, y2 - y1));
+    ctx.setLineDash([]);
+  }
+
+  // FVG Zone + 50% EQ
+  if (sc.fvg) {
+    const y1 = pY(sc.fvg.hi), y2 = pY(sc.fvg.lo), yEq = pY(sc.fvg.eq);
+    const x0 = padL + sc.fvg.idx * stepX;
+    ctx.fillStyle = sc.fvg.dir === 'LONG' ? 'rgba(16,185,129,0.18)' : 'rgba(239,68,68,0.18)';
+    ctx.fillRect(x0, y1, (W - padR) - x0, Math.max(4, y2 - y1));
+    ctx.strokeStyle = sc.fvg.dir === 'LONG' ? '#34d399' : '#f87171';
+    ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.moveTo(x0, yEq); ctx.lineTo(W - padR, yEq); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = sc.fvg.dir === 'LONG' ? '#6ee7b7' : '#fca5a5';
+    ctx.font = 'bold 9.5px Consolas, monospace';
+    ctx.fillText('FVG 50% EQ', x0 + 4, yEq - 3);
+  }
+
+  // Sweep line
+  if (sc.sweepLvl !== null) {
+    const ys = pY(sc.sweepLvl);
+    ctx.strokeStyle = '#f59e0b'; ctx.setLineDash([3, 3]);
+    ctx.beginPath(); ctx.moveTo(padL + 22 * stepX, ys); ctx.lineTo(W - padR, ys); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle = '#fcd34d'; ctx.font = 'bold 9.5px Consolas, monospace';
+    ctx.fillText('⚡ SWEEP ЛІКВІДНОСТІ', padL + 23 * stepX, ys - 4);
+  }
+
+  // EMA20 synthetic line
+  const closes = candles.map(k => k.c);
+  const ema20 = calcEMA(closes, 12);
+  ctx.strokeStyle = 'rgba(245,158,11,0.82)'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ema20.forEach((v, i) => { const x = padL + i * stepX + stepX / 2, y = pY(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
+  ctx.stroke();
+
+  // Candles + Volume
+  const volMaxH = plotH * 0.15;
+  candles.forEach((k, i) => {
+    const x = padL + i * stepX + stepX / 2, up = k.c >= k.o, col = up ? '#10b981' : '#ef4444';
+    const vh = (k.v / maxV) * volMaxH;
+    ctx.fillStyle = up ? 'rgba(16,185,129,0.18)' : 'rgba(239,68,68,0.18)';
+    ctx.fillRect(x - cw / 2, padT + plotH - vh, cw, vh);
+    ctx.strokeStyle = col; ctx.lineWidth = 1.25;
+    ctx.beginPath(); ctx.moveTo(x, pY(k.h)); ctx.lineTo(x, pY(k.l)); ctx.stroke();
+    ctx.fillStyle = col;
+    ctx.fillRect(x - cw / 2, Math.min(pY(k.o), pY(k.c)), cw, Math.max(2, Math.abs(pY(k.c) - pY(k.o))));
+  });
+
+  // Entry marker + SL / TP lines
+  const ex = padL + sc.entryIdx * stepX + stepX / 2, ey = pY(sc.entry);
+  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 1.4; ctx.setLineDash([5, 3]);
+  ctx.beginPath(); ctx.moveTo(ex, padT); ctx.lineTo(ex, padT + plotH); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(ex, ey, 5, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.font = 'bold 10px Consolas, monospace';
+  ctx.fillText(`ВХІД ${sc.dir}`, ex - 22, ey - 10);
+
+  // Top HUD overlay on synthetic chart
+  ctx.fillStyle = 'rgba(10,16,32,0.88)';
+  ctx.fillRect(padL, 6, W - padL - padR, 24);
+  ctx.strokeStyle = sc.arch.win ? 'rgba(16,185,129,0.55)' : 'rgba(239,68,68,0.55)';
+  ctx.strokeRect(padL, 6, W - padL - padR, 24);
+  ctx.fillStyle = sc.arch.win ? '#6ee7b7' : '#fca5a5';
+  ctx.font = 'bold 10.5px sans-serif'; ctx.textAlign = 'left';
+  ctx.fillText(`${sc.arch.win ? '✅ ЧИСТИЙ СЕТАП' : '❌ ПАСТКА'}: ${sc.arch.title}   |   ${sc.hud}`, padL + 8, 22);
+
+  // Bottom verdict strip
+  ctx.fillStyle = sc.correct ? '#34d399' : '#f87171';
+  ctx.font = 'bold 11px Consolas, monospace';
+  ctx.fillText(`Оцінка ШІ: ${sc.confPct}% (${sc.confPct>=72?'🟢':sc.confPct>=50?'🟡':'🔴'}) — ${sc.correct ? '✓ РОЗПІЗНАВ ВІРНО' : '✗ ПОМИЛИВСЯ (ПОТРІБНЕ НАВЧАННЯ)'}`, padL + 8, H - 10);
+}
+
+function updateTrainingBannerUi() {
+  const ban = document.getElementById('trainModeBanner');
+  const btn = document.getElementById('btnTrainMode');
+  if (ban) ban.classList.toggle('show', !!state.trainingMode);
+  if (btn) {
+    btn.className = 'btn ' + (state.trainingMode ? 'on-green' : 'on-purple');
+    btn.textContent = state.trainingMode ? '📡 Вийти з Полігону' : '🎓 Полігон ШІ';
+  }
+  const sc = state.synth.preview;
+  if (sc) {
+    const tEl = document.getElementById('trainChartTitle');
+    const vEl = document.getElementById('trainAiVerdict');
+    if (tEl) tEl.textContent = `${sc.arch.win ? '✅' : '❌'} ${sc.arch.title} (${sc.dir})`;
+    if (vEl) {
+      vEl.className = sc.confPct >= 72 ? 'conf-green' : sc.confPct >= 50 ? 'conf-yellow' : 'conf-red';
+      vEl.textContent = `ШІ: ${sc.confPct}% ${sc.correct ? '✓' : '✗'}`;
+    }
+  }
+}
+
+function previewSynthScenario(archId, redraw = true) {
+  state.synth.activeArchId = archId;
+  state.synth.preview = buildSyntheticVisualScenario(archId);
+  updateTrainingBannerUi();
+  if (redraw) { drawChart(); renderRightTab(); }
+}
+
+function enterTrainingMode() {
+  state.trainingMode = true;
+  if (!state.synth.preview) state.synth.preview = buildSyntheticVisualScenario(state.synth.activeArchId);
+  setTab('training');
+  updateTrainingBannerUi();
+  drawChart();
+}
+
+function exitTrainingMode() {
+  state.trainingMode = false;
+  updateTrainingBannerUi();
+  if (state.tab === 'training') setTab('neural');
+  drawChart();
+}
+
+function toggleTrainingMode() {
+  if (state.trainingMode) exitTrainingMode();
+  else enterTrainingMode();
+}
+
+function toggleSynthArch(archId) {
+  state.synth.selectedIds[archId] = !state.synth.selectedIds[archId];
+  renderRightTab();
+}
+
+function runSynthExamOnly(perArch = 50) {
+  let correct = 0, total = 0, cleanSum = 0, cleanCnt = 0, trapSum = 0, trapCnt = 0;
+  const rows = [];
+  for (const arch of SYNTH_ARCHETYPES) {
+    let ok = 0, pSum = 0;
+    for (let k = 0; k < perArch; k++) {
+      const f = generateSynthFeatureVector20(arch.id);
+      const p = nn.forward(f).prob;
+      pSum += p;
+      const hit = arch.win ? (p >= 0.55) : (p <= 0.45);
+      if (hit) { ok++; correct++; }
+      total++;
+      if (arch.win) { cleanSum += p; cleanCnt++; } else { trapSum += p; trapCnt++; }
+    }
+    rows.push({
+      id: arch.id, title: arch.title, win: arch.win,
+      accPct: (ok / perArch) * 100, avgProbPct: (pSum / perArch) * 100
+    });
+  }
+  return {
+    total,
+    accPct: (correct / total) * 100,
+    cleanAvgPct: (cleanSum / Math.max(1, cleanCnt)) * 100,
+    trapAvgPct: (trapSum / Math.max(1, trapCnt)) * 100,
+    rows
+  };
+}
+
+function runSynthExamButton() {
+  const ex = runSynthExamOnly(50);
+  state.synth.afterExam = ex;
+  previewSynthScenario(state.synth.activeArchId, false);
+  addLog(`🧪 Екзамен ШІ на 600 сліпих сценаріях: Точність ${ex.accPct.toFixed(1)}% (Чисті: ${ex.cleanAvgPct.toFixed(0)}% vs Пастки: ${ex.trapAvgPct.toFixed(0)}%).`, 'EXAM', ex.accPct >= 82 ? 'ok' : 'warn');
+  drawChart(); renderRightTab();
+}
+
+window.onBgSynthTrainDone = (rawJson) => {
+  try {
+    const rep = typeof rawJson === 'string' ? JSON.parse(rawJson) : rawJson;
+    state.synth.bgReport = rep;
+    addLog(`🤖 Фоновий Kotlin ШІ (22→64→32→16) пройшов Полігон: Екзамен ${(rep.examAccPct||0).toFixed(1)}% (Чисті ${(rep.cleanAvgPct||0).toFixed(0)}% / Пастки ${(rep.trapAvgPct||0).toFixed(0)}%)`, 'BG-TRAIN', 'ok');
+    if (state.tab === 'training' || state.tab === 'neural') renderRightTab();
+  } catch {}
+};
+
+async function runSyntheticCurriculumTraining() {
+  if (state.synth.running) return;
+  const selArchs = SYNTH_ARCHETYPES.filter(a => state.synth.selectedIds[a.id]);
+  if (selArchs.length < 2) { alert('Оберіть хоча б 2 сценарії (чистий + пастка) для навчання!'); return; }
+
+  state.synth.running = true;
+  state.synth.count = parseInt(document.getElementById('synthCountSel')?.value) || 4800;
+  state.synth.animateChart = document.getElementById('synthAnimChk')?.checked ?? true;
+  state.synth.trainBgToo = document.getElementById('synthBgChk')?.checked ?? true;
+  state.synth.progressPct = 5;
+  state.synth.progressText = '🧪 Замір точності ШІ ДО навчання...';
+  renderRightTab();
+  await new Promise(r => setTimeout(r, 20));
+
+  try {
+    state.synth.beforeExam = runSynthExamOnly(40);
+
+    // Запускаємо паралельно навчання фонового Android ШІ
+    if (state.synth.trainBgToo && window.AndroidBridge && typeof AndroidBridge.runBgSyntheticTraining === 'function') {
+      AndroidBridge.runBgSyntheticTraining(state.synth.count);
+    }
+
+    const perArch = Math.max(40, Math.floor(state.synth.count / selArchs.length));
+    const samples = [];
+    for (let i = 0; i < selArchs.length; i++) {
+      const a = selArchs[i];
+      state.synth.progressText = `📊 Генерація сценарію ${i + 1}/${selArchs.length}: ${a.title}...`;
+      state.synth.progressPct = Math.round(10 + ((i + 1) / selArchs.length) * 35);
+      if (state.synth.animateChart) {
+        previewSynthScenario(a.id, false);
+        drawChart();
+      }
+      for (let k = 0; k < perArch; k++) {
+        // М'які калібровані цілі (0.94 / 0.06) для адекватних % впевненості
+        samples.push({ x: generateSynthFeatureVector20(a.id), y: a.win ? 0.94 : 0.06 });
+      }
+      renderRightTab();
+      await new Promise(r => setTimeout(r, state.synth.animateChart ? 110 : 12));
+    }
+
+    state.synth.progressText = `🧠 Глибоке навчання UltraAI (20→64→32→16→1) на ${samples.length.toLocaleString()} ситуаціях...`;
+    state.synth.progressPct = 65;
+    renderRightTab();
+    await new Promise(r => setTimeout(r, 25));
+
+    const steps = nn.trainSyntheticCurriculum(samples);
+    nn.meta.trained = true;
+    nn.meta.trainedAt = new Date().toLocaleString('uk-UA');
+    nn.meta.tf = 'Полігон ШІ';
+    nn.meta.candlesAnalyzed = samples.length;
+    nn.save();
+    updateBrainPill();
+
+    state.synth.progressText = '🎓 Сліпий екзамен на 600 нових сценаріях...';
+    state.synth.progressPct = 92;
+    renderRightTab();
+    await new Promise(r => setTimeout(r, 20));
+
+    const afterEx = runSynthExamOnly(50);
+    state.synth.afterExam = afterEx;
+    state.synth.progressPct = 100;
+    previewSynthScenario(state.synth.activeArchId, false);
+    COINS.forEach(m => evaluateCoinLive(m.sym, 'tick'));
+
+    beep('tp');
+    addLog(`🎓 Полігон ШІ завершено (${samples.length.toLocaleString()} синтетичних ситуацій, ${steps.toLocaleString()} кроків Adam)! Екзамен: ${state.synth.beforeExam.accPct.toFixed(1)}% → ${afterEx.accPct.toFixed(1)}% (Чисті ${afterEx.cleanAvgPct.toFixed(0)}% vs Пастки ${afterEx.trapAvgPct.toFixed(0)}%). Збережено на диск!`, 'TRAIN', 'ok');
+  } catch (e) {
+    addLog('Помилка Полігону ШІ: ' + e.message, 'TRAIN', 'err');
+  } finally {
+    state.synth.running = false;
+    state.synth.progressText = '';
+    updateTrainingBannerUi();
+    drawChart();
+    renderRightTab();
+  }
+}
+
+function renderTrainingTabHtml() {
+  const sy = state.synth, bef = sy.beforeExam, aft = sy.afterExam, bg = sy.bgReport;
+  const mb = nn.getMemoryBalance();
+  return `
+    <div class="strat-card" style="border-color:rgba(139,92,246,0.6);background:linear-gradient(180deg,rgba(139,92,246,0.14) 0%,rgba(15,24,46,0.96) 100%);">
+      <div style="font-weight:800;color:#e9d5ff;margin-bottom:5px;display:flex;justify-content:space-between;align-items:center;">
+        <span>🎓 Полігон ШІ — Спеціальне Навчання</span>
+        <button class="btn on-green" style="padding:2px 6px;font-size:9.5px;" onclick="exitTrainingMode()">📡 Ринок</button>
+      </div>
+      <div style="font-size:9.8px;color:var(--txt-dim);line-height:1.4;margin-bottom:7px;">
+        Навчає нейромережі на <b>спеціально підготовлених контрастних графіках</b> (50% еталонних входів + 50% жорстких пасток), без шуму реальної історії. Реальні угоди (<b>${mb.real}</b>) зберігаються недоторканими!
+      </div>
+      <div class="rm-field" style="margin-bottom:6px;">
+        <label>Кількість синтетичних ситуацій для навчання</label>
+        <select id="synthCountSel">
+          <option value="2400" ${sy.count===2400?'selected':''}>2 400 ситуацій (Швидке ~1 сек)</option>
+          <option value="4800" ${sy.count===4800?'selected':''}>4 800 ситуацій (Оптимально ~2 сек)</option>
+          <option value="9600" ${sy.count===9600?'selected':''}>9 600 ситуацій (Макс. тренування ~4 сек)</option>
+        </select>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:3px;font-size:10px;color:var(--txt-dim);margin-bottom:7px;">
+        <label><input type="checkbox" id="synthAnimChk" ${sy.animateChart?'checked':''}> Показувати синтетичні графіки на екрані під час навчання</label>
+        <label><input type="checkbox" id="synthBgChk" ${sy.trainBgToo?'checked':''}> Одночасно прокачати фоновий Android ШІ (22→64→32→16)</label>
+      </div>
+      <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:5px;">
+        <button class="btn on-green" style="justify-content:center;padding:7px;font-size:10.5px;" onclick="runSyntheticCurriculumTraining()" ${sy.running?'disabled':''}>
+          ${sy.running ? '⏳ Навчання...' : '🚀 Запустити Полігон ШІ'}
+        </button>
+        <button class="btn on-cyan" style="justify-content:center;padding:7px;font-size:10.2px;" onclick="runSynthExamButton()" ${sy.running?'disabled':''}>🧪 Екзамен</button>
+      </div>
+      ${sy.running ? `
+        <div style="margin-top:6px;">
+          <div style="font-size:9.8px;color:#67e8f9;font-family:var(--mono);margin-bottom:3px;">${sy.progressText}</div>
+          <div class="bar-bg" style="height:6px;margin:0"><div class="bar-fill" style="width:${sy.progressPct}%;background:linear-gradient(90deg,#8b5cf6,#10b981)"></div></div>
+        </div>
+      ` : ''}
+    </div>
+
+    ${aft ? `
+    <div class="strat-card" style="border-color:rgba(16,185,129,0.55);">
+      <div style="font-weight:800;color:#6ee7b7;font-size:11px;margin-bottom:5px;display:flex;justify-content:space-between;">
+        <span>📊 Результат Сліпого Екзамену (600 нових графіків)</span>
+        <span class="cyan">${bef ? `${bef.accPct.toFixed(0)}% → ` : ''}<b>${aft.accPct.toFixed(1)}%</b></span>
+      </div>
+      <div class="bt-kpi-grid">
+        <div class="bt-kpi"><span>Точність екзамену</span><b class="${aft.accPct>=85?'up':'amber'}">${aft.accPct.toFixed(1)}%</b></div>
+        <div class="bt-kpi"><span>Чисті входи (🟢)</span><b class="up">${aft.cleanAvgPct.toFixed(0)}%</b></div>
+        <div class="bt-kpi"><span>Пастки (🔴)</span><b class="down">${aft.trapAvgPct.toFixed(0)}%</b></div>
+      </div>
+      ${bg ? `<div style="font-family:var(--mono);font-size:9.5px;color:#d8b4fe;background:rgba(139,92,246,0.14);padding:4px 6px;border-radius:4px;margin-bottom:5px;">
+        🤖 Фоновий Android ШІ (22→64→32→16): Екзамен <b class="up">${(bg.examAccPct||0).toFixed(1)}%</b> (Чисті ${(bg.cleanAvgPct||0).toFixed(0)}% / Пастки ${(bg.trapAvgPct||0).toFixed(0)}%)
+      </div>` : ''}
+      <div class="tbl-wrap"><table class="mini-tbl">
+        <thead><tr><th>Сценарій</th><th>Тип</th><th>Бал ШІ</th><th>Точн.</th></tr></thead>
+        <tbody>
+          ${aft.rows.map(r => `<tr onclick="previewSynthScenario('${r.id}')" style="cursor:pointer;">
+            <td>${r.title.slice(0, 24)}</td>
+            <td>${r.win ? '<span class="up">ЧИСТ</span>' : '<span class="down">ПАСТ</span>'}</td>
+            <td class="${r.win ? (r.avgProbPct>=68?'up':'amber') : (r.avgProbPct<=35?'up':'down')}">${r.avgProbPct.toFixed(0)}%</td>
+            <td class="${r.accPct>=85?'up':'amber'}">${r.accPct.toFixed(0)}%</td>
+          </tr>`).join('')}
+        </tbody>
+      </table></div>
+    </div>` : ''}
+
+    <div class="strat-card">
+      <div style="font-weight:800;color:#dbeafe;font-size:10.8px;margin-bottom:5px;">12 Тренувальних Сценаріїв (натисни — побачиш графік)</div>
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        ${SYNTH_ARCHETYPES.map(a => `
+          <div class="arch-row ${sy.activeArchId===a.id?'active-arch':''}" onclick="previewSynthScenario('${a.id}')">
+            <div class="arch-left">
+              <input type="checkbox" ${sy.selectedIds[a.id]?'checked':''} onclick="event.stopPropagation();toggleSynthArch('${a.id}')">
+              <span class="${a.win?'arch-badge-win':'arch-badge-trap'}">${a.win?'✅ ВХІД':'❌ ПАСТКА'}</span>
+              <span class="arch-title">${a.title}</span>
+            </div>
+            <span style="font-size:9px;color:var(--txt-mut);font-family:var(--mono);">${a.tag}</span>
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
 
 boot();
 </script>

@@ -211,6 +211,23 @@ class NeuralNet(
         }
     }
 
+
+    @Synchronized
+    fun trainStepOnly(features: DoubleArray, target: Double, lr: Double = 0.002) {
+        if (features.size != inputSize) return
+        stepAdam(features, target, lr)
+        totalSamplesTrained++
+        simSamplesTrained++
+    }
+
+    @Synchronized
+    fun reinforceRealExperience(lr: Double = 0.002) {
+        if (realBuffer.isEmpty()) return
+        for (m in realBuffer) {
+            stepAdam(m.features, m.target, lr * 1.35)
+        }
+    }
+
     private fun stepAdam(features: DoubleArray, target: Double, lr: Double) {
         adamStep++
         val beta1 = 0.9

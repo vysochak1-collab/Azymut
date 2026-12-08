@@ -68,8 +68,15 @@ class MainActivity : AppCompatActivity() {
 
     private val signalReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == MonitorService.ACTION_NEW_SIGNAL) {
-                pushSignalsToWebView(openSignalsTab = false)
+            when (intent?.action) {
+                MonitorService.ACTION_NEW_SIGNAL -> {
+                    pushSignalsToWebView(openSignalsTab = false)
+                }
+                MonitorService.ACTION_SYNTH_TRAIN_DONE -> {
+                    val rep = intent.getStringExtra("report_json") ?: "{}"
+                    val quoted = JSONObject.quote(rep)
+                    evalJs("window.onBgSynthTrainDone && window.onBgSynthTrainDone($quoted);")
+                }
             }
         }
     }
@@ -122,7 +129,10 @@ class MainActivity : AppCompatActivity() {
     override fun onStart() {
         super.onStart()
         if (!receiverRegistered) {
-            val filter = IntentFilter(MonitorService.ACTION_NEW_SIGNAL)
+            val filter = IntentFilter().apply {
+                addAction(MonitorService.ACTION_NEW_SIGNAL)
+                addAction(MonitorService.ACTION_SYNTH_TRAIN_DONE)
+            }
             ContextCompat.registerReceiver(this, signalReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
             receiverRegistered = true
         }
@@ -254,6 +264,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     inner class AndroidBridge {
+        @JavascriptInterface
+        fun runBgSyntheticTraining(scenariosCount: Int): Boolean {
+            return try {
+                val i = Intent(MonitorService.ACTION_RUN_SYNTH_TRAIN).setPackage(packageName)
+                i.putExtra("count", scenariosCount.coerceIn(1200, 12000))
+                sendBroadcast(i)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
         @JavascriptInterface
         fun getStatusJson(): String = PrefsStore.cachedStatusJson
 

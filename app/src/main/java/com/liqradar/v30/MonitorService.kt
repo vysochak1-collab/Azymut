@@ -26,6 +26,8 @@ class MonitorService : Service() {
     companion object {
         const val ACTION_NEW_SIGNAL = "com.liqradar.v30.ACTION_NEW_SIGNAL"
         const val ACTION_RELOAD_AI = "com.liqradar.v30.ACTION_RELOAD_AI"
+        const val ACTION_RUN_SYNTH_TRAIN = "com.liqradar.v30.ACTION_RUN_SYNTH_TRAIN"
+        const val ACTION_SYNTH_TRAIN_DONE = "com.liqradar.v30.ACTION_SYNTH_TRAIN_DONE"
     }
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -39,11 +41,26 @@ class MonitorService : Service() {
     private var reloadReceiverRegistered = false
     private val reloadAiReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == ACTION_RELOAD_AI) {
-                scope.launch(Dispatchers.IO) {
-                    nn.deserialize(prefs.neuralWeightsJson)
-                    nn.deserializeMemory(prefs.neuralMemoryJson)
-                    profiler.deserialize(prefs.strategyProfilerJson)
+            when (intent?.action) {
+                ACTION_RELOAD_AI -> {
+                    scope.launch(Dispatchers.IO) {
+                        nn.deserialize(prefs.neuralWeightsJson)
+                        nn.deserializeMemory(prefs.neuralMemoryJson)
+                        profiler.deserialize(prefs.strategyProfilerJson)
+                    }
+                }
+                ACTION_RUN_SYNTH_TRAIN -> {
+                    val count = intent.getIntExtra("count", 4800)
+                    scope.launch(Dispatchers.Default) {
+                        val report = SyntheticCurriculumEngine.trainCurriculum(nn, count)
+                        prefs.neuralWeightsJson = nn.serialize()
+                        prefs.neuralMemoryJson = nn.serializeMemory()
+                        try {
+                            val done = Intent(ACTION_SYNTH_TRAIN_DONE).setPackage(packageName)
+                            done.putExtra("report_json", report.toString())
+                            sendBroadcast(done)
+                        } catch (_: Exception) {}
+                    }
                 }
             }
         }
@@ -58,10 +75,14 @@ class MonitorService : Service() {
             setReferenceCounted(false)
             acquire()
         }
-        startForeground(1, buildNotification("Azymut 1.20 Nomat AI", "Активний моніторинг 5 монет (15m / 1h)"))
+        startForeground(1, buildNotification("Azymut 1.21 Полігон ШІ", "Активний моніторинг 5 монет (15m / 1h)"))
         if (!reloadReceiverRegistered) {
             try {
-                ContextCompat.registerReceiver(this, reloadAiReceiver, IntentFilter(ACTION_RELOAD_AI), ContextCompat.RECEIVER_NOT_EXPORTED)
+                val aiFilter = IntentFilter().apply {
+                    addAction(ACTION_RELOAD_AI)
+                    addAction(ACTION_RUN_SYNTH_TRAIN)
+                }
+                ContextCompat.registerReceiver(this, reloadAiReceiver, aiFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
                 reloadReceiverRegistered = true
             } catch (_: Exception) {}
         }
@@ -81,10 +102,10 @@ class MonitorService : Service() {
             nn.deserializeMemory(prefs.neuralMemoryJson)
             profiler.deserialize(prefs.strategyProfilerJson)
 
-            // 1. Стартове навчання на 85 000 історичних свічках (симуляція) у фоні
+            // 1. Миттєве стартове навчання на Синтетичному Полігоні (12 контрастних сценаріїв ринку)
             if (!nn.pretrainCompleted) {
-                launch {
-                    QuantEngine.pretrainOn85kCandles(nn, profiler)
+                launch(Dispatchers.Default) {
+                    SyntheticCurriculumEngine.trainCurriculum(nn, 4800)
                     prefs.neuralWeightsJson = nn.serialize()
                     prefs.neuralMemoryJson = nn.serializeMemory()
                     prefs.strategyProfilerJson = profiler.serialize()
