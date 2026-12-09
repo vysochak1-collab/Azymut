@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Azymut123"
+rootProject.name = "Azymut124"
 include(":app")

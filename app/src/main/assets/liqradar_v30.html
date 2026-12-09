@@ -2,7 +2,7 @@
 <html lang="uk"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Azymut 1.23 • 5-Coin Pro Edition (Боковик/Upthrust + Засаджені)</title>
+<title>Azymut 1.24 • 5-Coin Pro Edition (Боковик/Upthrust + Засаджені)</title>
 <style>
 
   :root {
@@ -500,7 +500,7 @@
   <div class="brand">
     <div class="logo">
       <div class="logo-badge">◈</div>
-      <span>Azymut 1.23</span>
+      <span>Azymut 1.24</span>
     </div>
     <span class="pill pill-live" id="liveFeedPill">● WS LIVE • 0.1s (7700)</span>
     <span class="pill pill-live" id="btcRegimePill">BTC: ПАМП 🚀</span>
@@ -522,7 +522,6 @@
     <button class="btn on-green" id="btnTgModal" onclick="openTgModal()">✈️ TG: ON</button>
     <button class="btn on-purple" id="btnUpdateModal" onclick="openUpdateModal()" title="Перевірити та встановити оновлення програми">⬆️ Оновл.</button>
     <button class="btn on-purple" id="btnTrainMode" onclick="toggleTrainingMode()" title="Режим спеціального навчання ШІ на синтетичних ситуаціях ринку">🎓 Полігон ШІ</button>
-    <button class="btn on-amber" onclick="setTab('tournament')">🏆 Турнір</button>
     <button class="btn" onclick="exportSignalsCsv()">📥 CSV</button>
     <button class="btn on-cyan" onclick="reconnectAllFeeds()" title="Перепідключити WebSocket та оновити дані">🔄 Оновити</button>
     <button class="btn on-green" onclick="forceAnalyzeAll()">🔎 Скан</button>
@@ -806,7 +805,7 @@
     <section class="panel" style="flex:1;">
       <div class="tabs-bar">
         <div class="tab-btn active" data-tab="profiles" onclick="setTab('profiles')">Монети</div>
-        <div class="tab-btn" data-tab="tournament" onclick="setTab('tournament')">🏆 Турнір</div>
+        <div class="tab-btn" data-tab="training" onclick="enterTrainingMode()">🎓 Полігон</div>
         <div class="tab-btn" data-tab="signals" onclick="setTab('signals')">Сигн.(<span id="cntSig">0</span>)</div>
         <div class="tab-btn" data-tab="risk" onclick="setTab('risk')">🛡️ Ризик</div>
         <div class="tab-btn" data-tab="neural" onclick="setTab('neural')">ШІ</div>
@@ -820,121 +819,7 @@
         <div class="kpi"><span>ШІ Вето</span><b id="kpiEpochs">≥42%</b></div>
       </div>
 
-      <div class="tab-body" id="tabBody">
-      <div class="strat-card">
-        <div style="font-weight:800;color:#fcd34d;margin-bottom:6px;">🏆 Персональний Турнір Монет по Реальних Свічках (70% Train → 30% Сліпий OOS)</div>
-        <div class="rm-field" style="margin-bottom:6px">
-          <label>Які стратегії тестувати</label>
-          <select id="btScopeStratSel">
-            <option value="all" selected="">🏆 Усі 4 стратегії (+ Боковик: Закол + 2 свічки)</option>
-            <option value="range_break_trap">📦 Тільки Боковик: Пробій / Upthrust</option>
-            <option value="liq_sweep">🎯 Засаджені + FVG (Sweep + Імбаланс)</option>
-            <option value="fvg_imbalance">🧲 Тільки Полювання на FVG + Стакан (L/S)</option>
-            <option value="range_2c_sweep">🕯️ Тільки Боковик: Закол + 2 свічки</option>
-          </select>
-        </div>
-        <div class="rm-grid">
-          <div class="rm-field">
-            <label>Таймфрейм торгівлі</label>
-            <select id="btTfSel">
-              <option value="1h" selected="">1h (Незалежна торгівля)</option>
-              <option value="15m">15m (Торгівля + звірка 1h)</option>
-              <option value="5m">5m (Скальп: Закол + 2 свічки)</option>
-            </select>
-          </div>
-          <div class="rm-field">
-            <label>Свічок на 1 монету (×5)</label>
-            <select id="btBarsSel">
-              <option value="1500">1 500 (~7.5k всього)</option>
-              <option value="3000">3 000 (~15k • 4 міс 1h)</option>
-              <option value="6000">6 000 (~30k • 8 міс 1h)</option>
-              <option value="160000">160 000 (🔥 800 000 св.!)</option>
-              <option value="20000" selected="">20 000 (🔥 100 000 св.!)</option>
-            </select>
-          </div>
-        </div>
-        <div style="margin:6px 0;display:flex;flex-direction:column;gap:3px;font-size:10.2px;color:var(--txt-dim);">
-          <label><input type="checkbox" id="btLongOnlyChk" checked=""> Дозволити односторонній режим (тільки LONG або тільки SHORT під тренд)</label>
-          <label><input type="checkbox" id="btPauseLosersChk"> Авто-пауза монети, якщо жодна стратегія не дала PF ≥ 1.02</label>
-          <label><input type="checkbox" id="btVetoChk" checked=""> Навчити 15-факторний MTF ШІ-фільтр на переможцях</label>
-        </div>
-        <div style="display:flex;gap:5px;">
-          <button class="btn on-green" style="flex:1;justify-content:center;padding:7px" onclick="runPerCoinTournament()">
-            🚀 Підібрати індивідуальні стратегії + Сліпий OOS
-          </button>
-          
-        </div>
-        
-      </div>
-
-      
-      <div class="strat-card">
-        <div style="font-weight:800;color:#dbeafe;display:flex;justify-content:space-between;font-size:11px;flex-wrap:wrap;gap:4px">
-          <span>📈 64&nbsp;472 реальних свічок (4h)</span>
-          <span class="purple">Комісія 0.09%</span>
-        </div>
-        <div class="bt-kpi-grid">
-          <div class="bt-kpi"><span>Сліпий OOS WR%</span><b class="amber">115 • 40.9%</b></div>
-          <div class="bt-kpi"><span>OOS Profit Factor</span><b class="up">1.82</b></div>
-          <div class="bt-kpi"><span>OOS Чистий PnL%</span><b class="up">+185.84%</b></div>
-          <div class="bt-kpi"><span>OOS Ріст депо</span><b class="up">+69.55%</b></div>
-          <div class="bt-kpi"><span>OOS Макс. прос.</span><b class="down">-8.62%</b></div>
-          <div class="bt-kpi"><span>Train 70% PF</span><b>362 уг (2.24)</b></div>
-        </div>
-        <canvas id="btEquity" width="483" height="110"></canvas>
-        <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:9.6px;color:var(--txt-dim);margin-top:5px;padding:3px 6px;background:rgba(5,8,17,0.55);border-radius:4px;">
-          <span>Сер. Плюс: <b class="up">+8.80%</b></span>
-          <span>Сер. Мінус: <b class="down">-3.35%</b></span>
-          <span>Маточік.: <b class="up">+1.62%/уг</b></span>
-        </div>
-        <div style="font-weight:700;font-size:10.6px;color:#dbeafe;margin-top:8px">Індивідуальні переможці по кожній монеті (Сліпий 30% OOS):</div>
-        <div class="tbl-wrap"><table class="mini-tbl">
-          <thead><tr><th>Мон.</th><th>Стратегія</th><th>Реж.</th><th>OOS Уг</th><th>OOS PF</th><th>OOS PnL%</th></tr></thead>
-          <tbody>
-            <tr>
-              <td><b>BTC</b></td>
-              <td>Тренд-ER(22)</td>
-              <td>L</td>
-              <td>20</td>
-              <td class="up">2.44</td>
-              <td class="up">+37.83%</td>
-            </tr><tr>
-              <td><b>ETH</b></td>
-              <td>Keltner(1.8)</td>
-              <td>L</td>
-              <td>38</td>
-              <td class="up">1.50</td>
-              <td class="up">+34.69%</td>
-            </tr><tr>
-              <td><b>SOL</b></td>
-              <td>Donchian(30)</td>
-              <td>L</td>
-              <td>22</td>
-              <td class="up">1.58</td>
-              <td class="up">+30.34%</td>
-            </tr><tr>
-              <td><b>HYPE</b></td>
-              <td>Keltner(2.2)</td>
-              <td>L</td>
-              <td>10</td>
-              <td class="up">1.64</td>
-              <td class="up">+16.36%</td>
-            </tr><tr>
-              <td><b>XRP</b></td>
-              <td>Donchian(20)</td>
-              <td>L</td>
-              <td>25</td>
-              <td class="up">2.23</td>
-              <td class="up">+66.62%</td>
-            </tr>
-          </tbody>
-        </table></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:7px">
-          <button class="btn on-green" style="justify-content:center;padding:6px;font-size:10px" onclick="saveTrainedHtmlFile()">💾 Зберегти HTML з профілями</button>
-          <button class="btn on-cyan" style="justify-content:center;padding:6px;font-size:10px" onclick="exportBrainJson()">📤 Експорт JSON</button>
-        </div>
-      </div>
-    </div>
+      <div class="tab-body" id="tabBody"></div>
     </section>
   </aside>
 
@@ -974,7 +859,7 @@
       <button class="btn" onclick="closeUpdateModal()">✕</button>
     </h3>
     <p style="font-size:11px;color:var(--txt-dim);margin-bottom:10px;line-height:1.45">
-      Поточна версія: <b id="updCurVer" style="color:#6ee7b7">v1.23 (build 24)</b>.<br>
+      Поточна версія: <b id="updCurVer" style="color:#6ee7b7">v1.24 (build 25)</b>.<br>
       Оновлення встановлюються поверх програми <b>без видалення та без втрати досвіду ШІ</b> (як у Play Market).
     </p>
     <div class="field">
@@ -998,7 +883,7 @@
 <!-- FOOTER -->
 <footer class="footer">
   <div>
-    <b>Azymut 1.23 (5 монет):</b> BTC, ETH, SOL, HYPE, XRP із вшитими 100k OOS переможцями (PF 1.66+ / +102%) • Конвексна 🚀 Тренд-ER (Kaufman ER + 2-фазний вихід EMA20/Don10) • BTC-Щит • WakeLock.
+    <b>Azymut 1.24 (5 монет):</b> BTC, ETH, SOL, HYPE, XRP із вшитими 100k OOS переможцями (PF 1.66+ / +102%) • Конвексна 🚀 Тренд-ER (Kaufman ER + 2-фазний вихід EMA20/Don10) • BTC-Щит • WakeLock.
   </div>
   <div id="footerClock" style="font-family:var(--mono)">06.12.2026, 19:10:27</div>
 </footer>
@@ -1157,12 +1042,7 @@ const state = {
     afterExam: null,
     bgReport: null
   },
-  bt: {
-    running: false, cancelRequested: false, progressText: '', progressPct: 0,
-    tf: '1h', barsPerCoin: 3000, stratScope: 'all', useNeuralVeto: true, autoApplyProfiles: true,
-    allowLongOnly: true, pauseLosingCoins: false,
-    result: null
-  }
+  bt: { running: false, tf: '1h' }
 };
 
 COINS.forEach(m => {
@@ -1705,7 +1585,7 @@ function saveTrainedHtmlFile() {
     const baked = docHtml.replace(markerRe, `/*__BAKED_BRAIN_START__*/${payload}/*__BAKED_BRAIN_END__*/`);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([baked], { type: 'text/html;charset=utf-8' }));
-    a.download = `azymut_1_23_${nn.meta.tf || state.tf}_${nn.meta.candlesAnalyzed || 'saved'}.html`;
+    a.download = `azymut_1_24_${nn.meta.tf || state.tf}_${nn.meta.candlesAnalyzed || 'saved'}.html`;
     a.click();
     addLog('💾 Індивідуальні стратегії всіх 5 монет + ШІ вшито у новий HTML-файл!', 'SAVE', 'ok');
   } catch (e) { addLog('Помилка збереження HTML: ' + e.message, 'SAVE', 'err'); }
@@ -1714,7 +1594,7 @@ function saveTrainedHtmlFile() {
 function exportBrainJson() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(nn.exportPayload(), null, 2)], { type: 'application/json' }));
-  a.download = `azymut_1_23_profiles_${new Date().toISOString().slice(0,10)}.json`;
+  a.download = `azymut_1_24_profiles_${new Date().toISOString().slice(0,10)}.json`;
   a.click();
   addLog('📤 Індивідуальні профілі та ваги ШІ експортовано у JSON.', 'SAVE', 'ok');
 }
@@ -1849,7 +1729,7 @@ function exportSignalsCsv() {
   ].join(','));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([[h.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' }));
-  a.download = `azymut_1_23_journal_${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = `azymut_1_24_journal_${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
 }
 
@@ -1959,7 +1839,7 @@ async function sendTelegram(text, isTest = false) {
     return false;
   }
 }
-function testTelegram() { saveTgConfig(); sendTelegram(`✅ <b>Azymut 1.23 (Box-Trap + Засаджені)</b> підключено!`, true); }
+function testTelegram() { saveTgConfig(); sendTelegram(`✅ <b>Azymut 1.24 (Box-Trap + Засаджені)</b> підключено!`, true); }
 
 
 
@@ -3657,475 +3537,6 @@ function onLivePrice(sym, price) {
 }
 
 /* ============================================================================
-   7. REAL-CANDLE PER-COIN TOURNAMENT OPTIMIZER (70% TRAIN -> 30% BLIND OOS)
-      Tests all 4 strategies x params x (L+S / Long-Only) individually per coin
-      with real causal BTC Correlation/Beta Shield!
-   ============================================================================ */
-async function fetchDeepHistoricalBars(sym, tf, targetCount, onChunk = null) {
-  const meta = state.coins[sym].meta;
-  const collected = [];
-  let endTime = Date.now();
-  const maxReqs = Math.ceil(targetCount / (meta.primary === 'bybit' ? 950 : 1450)) + 2;
-
-  for (let req = 0; req < maxReqs && collected.length < targetCount; req++) {
-    if (state.bt.cancelRequested) break;
-    const need = targetCount - collected.length;
-    let batch = [];
-    const tryBin = async () => {
-      const d = await fetchJson(`https://fapi.binance.com/fapi/v1/klines?symbol=${sym}&interval=${tf}&limit=${Math.min(1500, need)}&endTime=${endTime}`, 8000);
-      if (!Array.isArray(d) || !d.length) throw new Error('Empty Bin');
-      return d.map(k => ({ t:+k[0], o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[5] }));
-    };
-    const tryByb = async () => {
-      const j = await fetchJson(`https://api.bybit.com/v5/market/kline?category=linear&symbol=${sym}&interval=${tfToBybit(tf)}&limit=${Math.min(1000, need)}&end=${endTime}`, 8000);
-      const list = j?.result?.list;
-      if (!Array.isArray(list) || !list.length) throw new Error('Empty Byb');
-      return list.slice().reverse().map(k => ({ t:+k[0], o:+k[1], h:+k[2], l:+k[3], c:+k[4], v:+k[5] }));
-    };
-    try { batch = meta.primary === 'bybit' ? await tryByb() : await tryBin(); }
-    catch { try { batch = meta.primary === 'bybit' ? await tryBin() : await tryByb(); } catch { break; } }
-    if (!batch.length) break;
-    const earliest = batch[0].t;
-    if (collected.length && earliest >= collected[0].t) break;
-    collected.unshift(...batch);
-    endTime = earliest - 1;
-    if (onChunk) onChunk(Math.min(targetCount, collected.length));
-    if (batch.length < 200) break;
-    await new Promise(r => setTimeout(r, 50));
-  }
-  const map = new Map();
-  for (let i = 0; i < collected.length; i++) map.set(collected[i].t, collected[i]);
-  const dedup = Array.from(map.values()).sort((a, b) => a.t - b.t);
-  return dedup.length > targetCount ? dedup.slice(dedup.length - targetCount) : dedup;
-}
-
-function precomputeCoinBase(bars, btcMap, isBtc) {
-  const n = bars.length, closes = bars.map(k => k.c);
-  const e20 = calcEMA(closes, 20), e50 = calcEMA(closes, 50), e200 = calcEMA(closes, 200);
-  const atr14 = calcAtrSeries(bars, 14), atr50 = calcAtrSeries(bars, 50), rsi14 = calcRSI(closes, 14);
-  const er14 = calcEfficiencyRatioSeries(closes, 14), er20 = calcEfficiencyRatioSeries(closes, 20);
-  const adxObj = calcAdxDiSeries(bars, 14);
-  const chop14 = calcChoppinessSeries(bars, 14);
-  const macdHist = calcMacdHistSeries(closes);
-  const vwap = calcVwapSeries(bars, 48);
-  const don20 = calcRollingHighLow(bars, 20), don14 = calcRollingHighLow(bars, 14), don10 = calcRollingHighLow(bars, 10);
-  const don30 = calcRollingHighLow(bars, 30), don15 = calcRollingHighLow(bars, 15);
-  const st25 = calcSuperTrendSeries(bars, 10, 2.5);
-  const st30 = calcSuperTrendSeries(bars, 10, 3.0);
-  const st35 = calcSuperTrendSeries(bars, 10, 3.5);
-  const avgVol = new Float64Array(n);
-  let vs = 0;
-  for (let i = 0; i < n; i++) {
-    avgVol[i] = i >= 20 ? vs / 20 : (i > 0 ? vs / i : bars[i].v || 1);
-    vs += bars[i].v; if (i >= 20) vs -= bars[i - 20].v;
-  }
-  const btcSer = isBtc ? null : computeAltBtcSeries(bars, btcMap, 30);
-  // Causal 1h HTF bars aggregated directly from real history (for 15m -> 1h dependency)
-  const b1h = aggregateTo1hBars(bars);
-  const b1he50 = b1h.length ? calcEMA(b1h.map(k => k.c), 50) : new Float64Array(0);
-  const b1hst = b1h.length ? calcSuperTrendSeries(b1h, 10, 2.5) : { line: new Float64Array(0), dir: new Int8Array(0) };
-  const htf1hDirArr = new Int8Array(n);
-  let p1h = 0;
-  for (let i = 0; i < n; i++) {
-    while (p1h + 1 < b1h.length && (b1h[p1h + 1].t + 3600000) <= bars[i].t) p1h++;
-    if (p1h >= 50 && p1h < b1h.length) {
-      if (b1h[p1h].c > b1he50[p1h] && b1hst.dir[p1h] === 1) htf1hDirArr[i] = 1;
-      else if (b1h[p1h].c < b1he50[p1h] && b1hst.dir[p1h] === -1) htf1hDirArr[i] = -1;
-    }
-  }
-  // Causal 4h HTF bars aggregated directly from real history
-  const b4 = aggregateTo4hBars(bars);
-  const b4e50 = b4.length ? calcEMA(b4.map(k => k.c), 50) : new Float64Array(0);
-  const b4st = b4.length ? calcSuperTrendSeries(b4, 10, 2.5) : { line: new Float64Array(0), dir: new Int8Array(0) };
-  const htf4hDirArr = new Int8Array(n);
-  let hp = 0;
-  for (let i = 0; i < n; i++) {
-    while (hp + 1 < b4.length && (b4[hp + 1].t + 14400000) <= bars[i].t) hp++;
-    if (hp >= 50 && hp < b4.length) {
-      if (b4[hp].c > b4e50[hp] && b4st.dir[hp] === 1) htf4hDirArr[i] = 1;
-      else if (b4[hp].c < b4e50[hp] && b4st.dir[hp] === -1) htf4hDirArr[i] = -1;
-    }
-  }
-  const volZArr = calcVolZScoreSeries(bars, 20);
-  const sqzArr = calcBbSqueezeSeries(bars, atr14, 20);
-  const b1d = aggregateTo1dBars(bars);
-  const b1de50 = b1d.length ? calcEMA(b1d.map(k => k.c), 50) : new Float64Array(0);
-  const b1dst = b1d.length ? calcSuperTrendSeries(b1d, 10, 2.5) : { line: new Float64Array(0), dir: new Int8Array(0) };
-  const htf1dDirArr = new Int8Array(n);
-  let dp = 0;
-  for (let i = 0; i < n; i++) {
-    while (dp + 1 < b1d.length && (b1d[dp + 1].t + 86400000) <= bars[i].t) dp++;
-    if (dp >= 20 && dp < b1d.length) {
-      if (b1d[dp].c > b1de50[dp] && b1dst.dir[dp] === 1) htf1dDirArr[i] = 1;
-      else if (b1d[dp].c < b1de50[dp] && b1dst.dir[dp] === -1) htf1dDirArr[i] = -1;
-    }
-  }
-  return {
-    e20, e50, e200, atr14, atr50, er14, er20, rsi14,
-    adx14: adxObj.adx, plusDI: adxObj.pdi, minusDI: adxObj.mdi,
-    chop14, macdHist, vwap, htf1hDirArr, htf4hDirArr, htf1dDirArr, volZArr, sqzArr,
-    don20, don14, don10, don30, don15, stMap: { 2.5: st25, 3.0: st30, 3.5: st35 }, avgVol, btcSer
-  };
-}
-
-function simulateQuantProfile(sym, bars, pre, prof, startI, endI, ignoreVeto = true) {
-  const fee = state.risk.feeRoundTripPct, isBtc = (sym === 'BTCUSDT');
-  const stObj = pre.stMap[prof.param] || pre.stMap[3.0];
-  const st25Obj = pre.stMap[2.5];
-  const isTC = (prof.strat === 'trend_cont');
-  const trades = [];
-  let pos = null, cd = 0;
-
-  for (let i = startI; i < endI; i++) {
-    const bar = bars[i], prevBar = bars[i - 1];
-    const tcPat = (isTC && !pos)
-      ? detectTrendContPatternAt(bars, i, pre.e20[i], pre.e50[i], pre.vwap[i], pre.atr14[i], pre.avgVol[i], pre.rsi14)
-      : { bull: false, bear: false, name: 'Немає', tier: 0, swLo5: bar.l, swHi5: bar.h };
-
-    const ind = {
-      ema20: pre.e20[i], ema50: pre.e50[i], ema200: pre.e200[i],
-      atr14: pre.atr14[i], atr50: pre.atr50[i], er14: pre.er14[i], er20: pre.er20[i], donHi14: pre.don14.hi[i], donLo14: pre.don14.lo[i], adx14: pre.adx14[i], plusDI: pre.plusDI[i], minusDI: pre.minusDI[i],
-      chop14: pre.chop14[i], macdHist: pre.macdHist[i], macdHistPrev: pre.macdHist[i - 1],
-      vwap: pre.vwap[i],
-      ema20SlopeUp: i >= 3 ? pre.e20[i] > pre.e20[i - 3] : false,
-      ema20SlopeDn: i >= 3 ? pre.e20[i] < pre.e20[i - 3] : false,
-      ema50SlopeUp: i >= 5 ? pre.e50[i] > pre.e50[i - 5] : false,
-      ema50SlopeDn: i >= 5 ? pre.e50[i] < pre.e50[i - 5] : false,
-      htf1hDir: pre.htf1hDirArr[i], htf4hDir: pre.htf4hDirArr[i], htf1dDir: pre.htf1dDirArr[i], volZ: pre.volZArr[i], squeeze: (pre.sqzArr[i]===1 || pre.sqzArr[Math.max(0,i-1)]===1 || pre.sqzArr[Math.max(0,i-2)]===1),
-      st25Line: st25Obj.line[i], st25Dir: st25Obj.dir[i],
-      tcPattern: tcPat, swLo5: tcPat.swLo5, swHi5: tcPat.swHi5,
-      rsi14: pre.rsi14[i], rsi14Prev: pre.rsi14[i - 1],
-      kcUpper: pre.e20[i] + (prof.strat === 'keltner' ? prof.param : 2.0) * pre.atr14[i],
-      kcLower: pre.e20[i] - (prof.strat === 'keltner' ? prof.param : 2.0) * pre.atr14[i],
-      donHi20: pre.don20.hi[i], donLo20: pre.don20.lo[i], donHi10: pre.don10.hi[i], donLo10: pre.don10.lo[i],
-      donHi30: pre.don30.hi[i], donLo30: pre.don30.lo[i], donHi15: pre.don15.hi[i], donLo15: pre.don15.lo[i],
-      stLine: stObj.line[i], stDir: stObj.dir[i], stPrevDir: stObj.dir[i - 1],
-      avgVol20: pre.avgVol[i],
-      ...(() => {
-        if (prof.strat !== 'range_2c_sweep') return {};
-        const pb = calcPreBoxBefore2C(bars, i, prof.param || 18);
-        return { prev2Bar: pb.prev2, preBoxHi: pb.hi, preBoxLo: pb.lo };
-      })()
-    };
-
-    if (pos) {
-      const hitSl = pos.dir === 'LONG' ? bar.l <= pos.sl : bar.h >= pos.sl;
-      if (hitSl) {
-        const raw = pos.dir === 'LONG' ? ((pos.sl - pos.entry) / pos.entry) * 100 : ((pos.entry - pos.sl) / pos.entry) * 100;
-        pos.pnlPct = raw - fee;
-        pos.status = pos.trailingActive ? 'CHANDELIER' : pos.beMoved ? 'BE-2R' : 'SL'; trades.push(pos); pos = null; cd = i + 2; continue;
-      }
-      pos.barsHeld = (pos.barsHeld || 0) + 1;
-      if (pos.key === 'trend_cont') {
-        if (pos.dir === 'LONG') pos.peakPrice = Math.max(pos.peakPrice, bar.h);
-        else pos.peakPrice = Math.min(pos.peakPrice, bar.l);
-      }
-      // Конвексний захист: BE лише після +1.80R, Chandelier 2.2×ATR після +2.20R (даємо профіту рости!)
-      if (pos.rDist > 0) {
-        pos.peakPrice = pos.dir === 'LONG' ? Math.max(pos.peakPrice || pos.entry, bar.h) : Math.min(pos.peakPrice || pos.entry, bar.l);
-        const curFav = pos.dir === 'LONG' ? (pos.peakPrice - pos.entry) : (pos.entry - pos.peakPrice);
-        if (!pos.beMoved && curFav >= pos.rDist * 1.80) {
-          pos.sl = pos.dir === 'LONG' ? pos.entry * 1.0015 : pos.entry * 0.9985;
-          pos.beMoved = true;
-        }
-        if (curFav >= pos.rDist * 2.20 && ind.atr14 > 0) {
-          const trailSl = pos.dir === 'LONG' ? (pos.peakPrice - ind.atr14 * 2.20) : (pos.peakPrice + ind.atr14 * 2.20);
-          if ((pos.dir === 'LONG' && trailSl > pos.sl) || (pos.dir === 'SHORT' && trailSl < pos.sl)) {
-            pos.sl = trailSl;
-            pos.trailingActive = true;
-          }
-        }
-      }
-      if (pos.tpTarget) {
-        const hitTp = pos.dir === 'LONG' ? bar.h >= pos.tpTarget : bar.l <= pos.tpTarget;
-        if (hitTp) {
-          pos.pnlPct = Math.abs(pos.tpTarget - pos.entry) / pos.entry * 100 - fee;
-          pos.status = pos.key === 'supertrend' ? 'TP-3.5R' : 'TP-HIGHWR'; trades.push(pos); pos = null; cd = i + 2; continue;
-        }
-      }
-      // BTC-Shield Emergency Auto-Exit (ONLY on extreme >=3.5% BTC flash-crash/pump, never routine pullbacks!)
-      if (!isBtc && prof.useBtcShield && state.risk.btcShieldEnabled && state.risk.btcAutoExit) {
-        const rBtc = pre.btcSer.corr[i], emgBtc = pre.btcSer.btcEmg[i];
-        const btcExitHit = rBtc >= 0.65 && (
-          (pos.dir === 'LONG' && emgBtc === 'CRASH') ||
-          (pos.dir === 'SHORT' && emgBtc === 'PUMP')
-        );
-        if (btcExitHit) {
-          const raw = pos.dir === 'LONG' ? ((bar.c - pos.entry) / pos.entry) * 100 : ((pos.entry - bar.c) / pos.entry) * 100;
-          pos.pnlPct = raw - fee; pos.status = 'BTC-' + emgBtc;
-          trades.push(pos); pos = null; cd = i + 2; continue;
-        }
-      }
-      const ex = checkDynamicStrategyExit(pos, bar, ind);
-      if (ex.exit) {
-        const raw = pos.dir === 'LONG' ? ((bar.c - pos.entry) / pos.entry) * 100 : ((pos.entry - bar.c) / pos.entry) * 100;
-        pos.pnlPct = raw - fee; pos.status = ex.status;
-        trades.push(pos); pos = null; cd = i + 2; continue;
-      }
-      continue;
-    }
-
-    if (i < cd) continue;
-    if (state.risk.newsPause && pre.atr14[i] > 0 && (bar.h - bar.l) / pre.atr14[i] >= 3.2) continue;
-
-    const btcCoup = isBtc
-      ? { corr30: 1.0, beta30: 1.0, altBtcRsPct: 0, btcRegime: 'NEUTRAL' }
-      : { corr30: pre.btcSer.corr[i], beta30: pre.btcSer.beta[i], altBtcRsPct: pre.btcSer.rsPct[i], btcRegime: pre.btcSer.btcReg[i] };
-    const kr = Math.max(1e-9, bar.h - bar.l);
-    const cvdProxy = ((bar.c - bar.l) / kr - 0.5) * 1.6;
-
-    const ev = evaluateQuantSignal(sym, bar, prevBar, ind, prof, btcCoup, cvdProxy, ignoreVeto);
-    if (ev.trigger) {
-      pos = {
-        sym, key: prof.strat, param: prof.param, dir: ev.dir,
-        entry: ev.entry, origSl: ev.sl, sl: ev.sl, rDist: Math.abs(ev.entry - ev.sl),
-        peakPrice: ev.entry, barsHeld: 0, trailingActive: false, tp1Target: ev.tp1Target || null, tpTarget: ev.tpTarget, entryCandleOpen: ev.entryCandleOpen || ev.entry,
-        features: ev.feats, status: 'ACTIVE', pnlPct: 0
-      };
-    }
-  }
-  return trades;
-}
-
-function calcStats(arr) {
-  let eq = 100, pk = 100, mdd = 0, w = 0, gw = 0, gl = 0;
-  const curve = [100];
-  for (let i = 0; i < arr.length; i++) {
-    const t = arr[i];
-    const slPct = Math.max(0.6, Math.abs((t.origSl || t.sl) - t.entry) / t.entry * 100);
-    eq *= (1 + (t.pnlPct * (state.risk.riskPct / slPct)) / 100);
-    curve.push(eq);
-    if (eq > pk) pk = eq;
-    mdd = Math.max(mdd, (pk - eq) / pk * 100);
-    if (t.pnlPct > 0) { w++; gw += t.pnlPct; } else gl += Math.abs(t.pnlPct);
-  }
-  const lCnt = arr.length - w, netSum = arr.reduce((s, t) => s + t.pnlPct, 0);
-  return {
-    total: arr.length,
-    winrate: arr.length ? (w / arr.length) * 100 : 0,
-    profitFactor: gl > 0 ? gw / gl : (gw > 0 ? 9.99 : 0),
-    netPnlPct: netSum,
-    avgWin: w ? gw / w : 0,
-    avgLoss: lCnt ? gl / lCnt : 0,
-    expectancy: arr.length ? netSum / arr.length : 0,
-    equityReturnPct: eq - 100,
-    maxDD: mdd, curve
-  };
-}
-
-function cancelTournament() {
-  state.bt.cancelRequested = true;
-  state.bt.progressText = 'Зупинка...';
-  renderRightTab();
-}
-
-async function runPerCoinTournament() {
-  if (state.bt.running) return;
-  state.bt.running = true;
-  state.bt.cancelRequested = false;
-  state.bt.progressPct = 3;
-  state.bt.tf = document.getElementById('btTfSel')?.value || '1h';
-  state.bt.barsPerCoin = parseInt(document.getElementById('btBarsSel')?.value) || 3000;
-  state.bt.stratScope = document.getElementById('btScopeStratSel')?.value || 'all';
-  state.bt.useNeuralVeto = document.getElementById('btVetoChk')?.checked ?? true;
-  state.bt.allowLongOnly = document.getElementById('btLongOnlyChk')?.checked ?? true;
-  state.bt.pauseLosingCoins = document.getElementById('btPauseLosersChk')?.checked ?? true;
-
-  const tf = state.bt.tf, barsTarget = state.bt.barsPerCoin;
-  let totalCandles = 0;
-
-  try {
-    const rawMap = {};
-    for (let idx = 0; idx < COINS.length; idx++) {
-      if (state.bt.cancelRequested) throw new Error('Скасовано');
-      const m = COINS[idx];
-      const bars = await fetchDeepHistoricalBars(m.sym, tf, barsTarget, (got) => {
-        state.bt.progressText = `Завантаження ${m.short} (${tf}): ${got}/${barsTarget}`;
-        state.bt.progressPct = Math.round(5 + ((idx + got / barsTarget) / COINS.length) * 55);
-        const lb = document.getElementById('btProgLbl'); if (lb) lb.textContent = state.bt.progressText;
-        const pb = document.getElementById('btProgBar'); if (pb) pb.style.width = state.bt.progressPct + '%';
-      });
-      totalCandles += bars.length;
-      rawMap[m.sym] = bars;
-    }
-
-    const btcMap = buildBtcContextMap(rawMap['BTCUSDT'] || []);
-
-    const candidateGrid = [];
-    Object.entries(STRAT_CATALOG).forEach(([k, meta]) => {
-      if (state.bt.stratScope !== 'all' && k !== state.bt.stratScope) return;
-      meta.params.forEach(pm => {
-        candidateGrid.push({ strat: k, param: pm, dirMode: 'BOTH' });
-        if (state.bt.allowLongOnly) {
-          candidateGrid.push({ strat: k, param: pm, dirMode: 'LONG' });
-          candidateGrid.push({ strat: k, param: pm, dirMode: 'SHORT' });
-        }
-      });
-    });
-
-    const trainWinSamples = [], perCoinResults = [], allOosTrades = [], allTrainTrades = [];
-    const newProfiles = JSON.parse(JSON.stringify(state.coinProfiles));
-
-    for (let idx = 0; idx < COINS.length; idx++) {
-      if (state.bt.cancelRequested) throw new Error('Скасовано');
-      const m = COINS[idx], bars = rawMap[m.sym];
-      if (!bars || bars.length < 300) continue;
-
-      state.bt.progressText = `🏆 Турнір ${m.short} (${candidateGrid.length} комбінацій на 70% історії)...`;
-      state.bt.progressPct = Math.round(62 + (idx / COINS.length) * 25);
-      renderRightTab(); await new Promise(r => setTimeout(r, 12));
-
-      const pre = precomputeCoinBase(bars, btcMap, m.sym === 'BTCUSDT');
-      const splitI = Math.floor(205 + (bars.length - 205) * 0.70);
-
-      let best = null, bestObj = -1e9;
-      const minTrReq = bars.length >= 2000 ? 12 : 8;
-
-      for (const cand of candidateGrid) {
-        const profTry = { ...cand, useBtcShield: (m.sym !== 'BTCUSDT' && m.sym !== 'HYPEUSDT'), strict4hHtf: false, active: true };
-        const tr = simulateQuantProfile(m.sym, bars, pre, profTry, 205, splitI, true);
-        if (tr.length < minTrReq) continue;
-        const st = calcStats(tr);
-
-        // ЖОРСТКИЙ АНТИ-ПЕРЕНАВЧАЛЬНИЙ ФІЛЬТР (2-Half Walk-Forward всередині Train):
-        // Стратегія має бути прибутковою і в 1-й половині, і в 2-й (свіжій) половині Train!
-        const halfCut = Math.floor(tr.length * 0.50);
-        const stA = calcStats(tr.slice(0, halfCut));
-        const stB = calcStats(tr.slice(halfCut));
-        const pfCap = Math.min(2.6, st.profitFactor);
-        const pfACap = Math.min(2.4, stA.profitFactor);
-        const pfBCap = Math.min(2.4, stB.profitFactor);
-
-        // Якщо свіжа половина Train збиткова (PF < 1.05) — сильний штраф
-        const stabilityScore = (pfACap >= 1.0 && pfBCap >= 1.05)
-          ? (pfACap - 1.0) * 1.2 + (pfBCap - 1.0) * 2.2
-          : -3.5;
-
-        // Пріоритет L+S (захист від перекосу в один бік при зміні тренду)
-        const dirAdj = (tf === '15m' && bars.length <= 3500) ? (cand.dirMode === 'BOTH' ? 1.40 : -1.20) : (cand.dirMode === 'BOTH' ? 0.65 : -0.35);
-        const wrBonus = (st.winrate - 46.0) * 0.04;
-        const ddPen = st.maxDD * 0.045;
-        const obj = (pfCap - 1.0) * Math.sqrt(Math.min(tr.length, 45)) + stabilityScore + dirAdj + wrBonus - ddPen;
-        if (obj > bestObj) { bestObj = obj; best = { prof: profTry, trainStats: st, recentPF: stB.profitFactor, trainTrades: tr }; }
-      }
-
-      if (!best) {
-        const fbStrat = state.bt.stratScope !== 'all' ? state.bt.stratScope : DEFAULT_COIN_PROFILES[m.sym].strat;
-        const fallbackBase = { strat: fbStrat, param: STRAT_CATALOG[fbStrat].params[1] || STRAT_CATALOG[fbStrat].params[0], dirMode: 'BOTH', useBtcShield: (m.sym !== 'BTCUSDT' && m.sym !== 'HYPEUSDT'), strict4hHtf: false, active: true };
-        const tr = simulateQuantProfile(m.sym, bars, pre, fallbackBase, 205, splitI, true);
-        best = { prof: fallbackBase, trainStats: calcStats(tr), recentPF: 0.9, trainTrades: tr };
-      }
-
-      // Авто-пауза монети, якщо в свіжій половині Train стратегія нестабільна (PF < 1.05) або загальна просадка > 14%
-      const shouldBeActive = !state.bt.pauseLosingCoins || (best.trainStats.profitFactor >= 1.12 && best.recentPF >= 1.05 && best.trainStats.maxDD <= 14.0);
-      const chosenProf = {
-        ...best.prof,
-        active: shouldBeActive,
-        trainPF: Number(best.trainStats.profitFactor.toFixed(2))
-      };
-
-      if (shouldBeActive) {
-        allTrainTrades.push(...best.trainTrades);
-        best.trainTrades.forEach(t => trainWinSamples.push({ x: t.features, y: t.pnlPct > 0 ? 1 : 0 }));
-      }
-
-      newProfiles[m.sym] = chosenProf;
-      perCoinResults.push({ sym: m.sym, short: m.short, bars, pre, splitI, prof: chosenProf, trainStats: best.trainStats });
-    }
-
-    let preSteps = 0;
-    if (state.bt.useNeuralVeto && trainWinSamples.length >= 10) {
-      state.bt.progressText = `🧠 Навчання ШІ-фільтра на ${trainWinSamples.length} угодах...`;
-      state.bt.progressPct = 90;
-      renderRightTab(); await new Promise(r => setTimeout(r, 12));
-      preSteps = nn.trainBatch(trainWinSamples);
-      nn.meta.useVeto = true;
-      nn.meta.vetoGate = 0.42;
-    } else {
-      nn.meta.useVeto = false;
-    }
-
-    const coinTable = [];
-    for (const item of perCoinResults) {
-      const oosT = item.prof.active
-        ? simulateQuantProfile(item.sym, item.bars, item.pre, item.prof, item.splitI, item.bars.length - 1, !state.bt.useNeuralVeto)
-        : [];
-      const oosSt = calcStats(oosT);
-      allOosTrades.push(...oosT);
-      newProfiles[item.sym].oosPF = oosT.length ? Number(oosSt.profitFactor.toFixed(2)) : null;
-      newProfiles[item.sym].oosWr = oosT.length ? Number(oosSt.winrate.toFixed(1)) : null;
-      newProfiles[item.sym].oosPnl = oosT.length ? Number(oosSt.netPnlPct.toFixed(2)) : null;
-      newProfiles[item.sym].oosTrades = oosT.length;
-      coinTable.push({
-        sym: item.sym, short: item.short,
-        stratName: `${STRAT_CATALOG[item.prof.strat].short}(${item.prof.param})`,
-        dirMode: item.prof.dirMode, active: item.prof.active,
-        trainPF: item.trainStats.profitFactor, trainTr: item.trainStats.total,
-        oosTr: oosSt.total, oosWr: oosSt.winrate, oosPF: oosSt.profitFactor, oosPnl: oosSt.netPnlPct
-      });
-    }
-
-    state.coinProfiles = newProfiles;
-    if (state.coinProfilesByTf) state.coinProfilesByTf[tf] = JSON.parse(JSON.stringify(newProfiles));
-    const oosPort = calcStats(allOosTrades);
-    const trainPort = calcStats(allTrainTrades);
-    nn.meta.trained = true;
-    nn.meta.trainedAt = new Date().toLocaleString('uk-UA');
-    nn.meta.tf = tf;
-    nn.meta.candlesAnalyzed = totalCandles;
-    nn.meta.oosPF = oosPort.profitFactor;
-    nn.meta.oosWr = oosPort.winrate;
-    nn.meta.oosPnl = oosPort.netPnlPct;
-    nn.meta.oosTrades = oosPort.total;
-    nn.save();
-    updateBrainPill();
-
-    if (state.tf !== tf) setTimeframe(tf);
-    else {
-      COINS.forEach(m => { computeAllAnalytics(m.sym); });
-      updateAllBtcCouplings();
-      COINS.forEach(m => evaluateCoinLive(m.sym, 'tick'));
-    }
-
-    state.bt.result = {
-      tf, totalCandles, preSteps, oos: oosPort, train: trainPort, coinTable
-    };
-    state.bt.progressPct = 100;
-    addLog(`🏆 Турнір завершено (${totalCandles.toLocaleString()} реальних свічок ${tf}) | Сліпий 30% OOS: ${oosPort.total} уг, WR ${oosPort.winrate.toFixed(1)}%, PF ${oosPort.profitFactor.toFixed(2)}, PnL ${oosPort.netPnlPct>=0?'+':''}${oosPort.netPnlPct.toFixed(2)}%. Профілі збережено!`, 'TOURNAMENT', oosPort.profitFactor >= 1.1 ? 'ok' : 'warn');
-  } catch (err) {
-    addLog(`Турнір: ${err.message}`, 'TOURNAMENT', 'warn');
-  } finally {
-    state.bt.running = false; state.bt.cancelRequested = false; state.bt.progressText = '';
-    renderCoins(); renderMetricsAndLower(); drawChart(); renderRightTab();
-    setTimeout(drawBtEquityCurve, 30);
-  }
-}
-
-function drawBtEquityCurve() {
-  const cv = document.getElementById('btEquity'), res = state.bt.result;
-  if (!cv || !res?.oos?.curve || res.oos.curve.length < 2) return;
-  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth || 360, H = cv.clientHeight || 90;
-  cv.width = Math.floor(W * dpr); cv.height = Math.floor(H * dpr);
-  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  ctx.fillStyle = '#060a14'; ctx.fillRect(0, 0, W, H);
-  const arr = res.oos.curve;
-  const minV = Math.min(...arr) * 0.998, maxV = Math.max(...arr) * 1.002, span = Math.max(0.01, maxV - minV);
-  const yOf = v => H - 8 - ((v - minV) / span) * (H - 16);
-  ctx.strokeStyle = 'rgba(148,163,184,0.28)'; ctx.setLineDash([3, 3]);
-  ctx.beginPath(); ctx.moveTo(0, yOf(100)); ctx.lineTo(W, yOf(100)); ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.strokeStyle = arr[arr.length - 1] >= 100 ? '#10b981' : '#ef4444'; ctx.lineWidth = 2.0;
-  ctx.beginPath();
-  arr.forEach((v, i) => {
-    const x = (i / (arr.length - 1)) * (W - 8) + 4, y = yOf(v);
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  });
-  ctx.stroke();
-  ctx.fillStyle = '#6ee7b7'; ctx.font = 'bold 9.5px Consolas, monospace';
-  ctx.fillText('Сліпий 30% Out-Of-Sample (індивідуальні стратегії)', 6, 12);
-}
-
-/* ============================================================================
    8. BULLETPROOF 3-LAYER LIVE DATA ENGINE (WS + CROSS-EXCHANGE FAILOVER + REST POLLER)
    ============================================================================ */
 let wsBinFut = null, wsBinSpot = null, wsBybit = null;
@@ -5057,7 +4468,7 @@ function renderRightTab() {
 
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-top:2px;">
         <span style="font-size:10.5px;color:var(--txt-dim)">Основна стратегія кожної монети (вшиті OOS-лідери):</span>
-        <button class="btn on-amber" style="padding:3px 7px;font-size:9.8px" onclick="setTab('tournament')">🏆 Турнір</button>
+        <button class="btn on-purple" style="padding:3px 7px;font-size:9.8px" onclick="enterTrainingMode()">🎓 Полігон ШІ</button>
       </div>
       ${COINS.map(m => {
         const prof = state.coinProfiles[m.sym], cc = state.coins[m.sym], ev = cc.lastSignalEval;
@@ -5103,101 +4514,6 @@ function renderRightTab() {
         `;
       }).join('')}
     `;
-  } else if (state.tab === 'tournament') {
-    const bt = state.bt, r = bt.result;
-    box.innerHTML = `
-      <div class="strat-card">
-        <div style="font-weight:800;color:#fcd34d;margin-bottom:6px;">🏆 Персональний Турнір Монет по Реальних Свічках (70% Train → 30% Сліпий OOS)</div>
-        <div class="rm-field" style="margin-bottom:6px">
-          <label>Які стратегії тестувати</label>
-          <select id="btScopeStratSel">
-            <option value="all" ${bt.stratScope==='all'?'selected':''}>🏆 Усі 4 стратегії (+ Боковик: Закол + 2 свічки)</option>
-            <option value="range_break_trap" ${bt.stratScope==='range_break_trap'?'selected':''}>📦 Тільки Боковик: Пробій / Upthrust</option>
-            <option value="liq_sweep" ${bt.stratScope==='liq_sweep'?'selected':''}>🎯 Засаджені + FVG (Sweep + Імбаланс)</option>
-            <option value="fvg_imbalance" ${bt.stratScope==='fvg_imbalance'?'selected':''}>🧲 Тільки Полювання на FVG + Стакан (L/S)</option>
-            <option value="range_2c_sweep" ${bt.stratScope==='range_2c_sweep'?'selected':''}>🕯️ Тільки Боковик: Закол + 2 свічки</option>
-          </select>
-        </div>
-        <div class="rm-grid">
-          <div class="rm-field">
-            <label>Таймфрейм торгівлі</label>
-            <select id="btTfSel">
-              <option value="1h" ${bt.tf==='1h'?'selected':''}>1h (Незалежна торгівля)</option>
-              <option value="15m" ${bt.tf==='15m'?'selected':''}>15m (Торгівля + звірка 1h)</option>
-              <option value="5m" ${bt.tf==='5m'?'selected':''}>5m (Скальп: Закол + 2 свічки)</option>
-            </select>
-          </div>
-          <div class="rm-field">
-            <label>Свічок на 1 монету (×5)</label>
-            <select id="btBarsSel">
-              <option value="1500" ${bt.barsPerCoin===1500?'selected':''}>1 500 (~7.5k всього)</option>
-              <option value="3000" ${bt.barsPerCoin===3000?'selected':''}>3 000 (~15k • 4 міс 1h)</option>
-              <option value="6000" ${bt.barsPerCoin===6000?'selected':''}>6 000 (~30k • 8 міс 1h)</option>
-              <option value="160000" ${bt.barsPerCoin===160000?'selected':''}>160 000 (🔥 800 000 св.!)</option>
-              <option value="20000" ${bt.barsPerCoin===20000?'selected':''}>20 000 (🔥 100 000 св.!)</option>
-            </select>
-          </div>
-        </div>
-        <div style="margin:6px 0;display:flex;flex-direction:column;gap:3px;font-size:10.2px;color:var(--txt-dim);">
-          <label><input type="checkbox" id="btLongOnlyChk" ${bt.allowLongOnly?'checked':''}> Дозволити односторонній режим (тільки LONG або тільки SHORT під тренд)</label>
-          <label><input type="checkbox" id="btPauseLosersChk" ${bt.pauseLosingCoins?'checked':''}> Авто-пауза монети, якщо жодна стратегія не дала PF ≥ 1.02</label>
-          <label><input type="checkbox" id="btVetoChk" ${bt.useNeuralVeto?'checked':''}> Навчити 15-факторний MTF ШІ-фільтр на переможцях</label>
-        </div>
-        <div style="display:flex;gap:5px;">
-          <button class="btn on-green" style="flex:1;justify-content:center;padding:7px" onclick="runPerCoinTournament()" ${bt.running?'disabled':''}>
-            ${bt.running ? '⏳ Триває турнір...' : '🚀 Підібрати індивідуальні стратегії + Сліпий OOS'}
-          </button>
-          ${bt.running ? `<button class="btn on-red" onclick="cancelTournament()">⏹</button>` : ''}
-        </div>
-        ${bt.running ? `
-          <div style="margin-top:6px;">
-            <div id="btProgLbl" style="font-size:10px;color:#67e8f9;font-family:var(--mono);margin-bottom:3px;">${bt.progressText || 'Старт...'}</div>
-            <div class="bar-bg" style="height:6px;margin:0"><div id="btProgBar" class="bar-fill" style="width:${bt.progressPct}%;background:linear-gradient(90deg,#f59e0b,#10b981)"></div></div>
-          </div>
-        ` : ''}
-      </div>
-
-      ${r ? `
-      <div class="strat-card">
-        <div style="font-weight:800;color:#dbeafe;display:flex;justify-content:space-between;font-size:11px;flex-wrap:wrap;gap:4px">
-          <span>📈 ${r.totalCandles.toLocaleString()} реальних свічок (${r.tf})</span>
-          <span class="purple">Комісія ${state.risk.feeRoundTripPct}%</span>
-        </div>
-        <div class="bt-kpi-grid">
-          <div class="bt-kpi"><span>Сліпий OOS WR%</span><b class="${r.oos.winrate>=48?'up':'amber'}">${r.oos.total} • ${r.oos.winrate.toFixed(1)}%</b></div>
-          <div class="bt-kpi"><span>OOS Profit Factor</span><b class="${r.oos.profitFactor>=1.25?'up':r.oos.profitFactor>=1.0?'amber':'down'}">${r.oos.profitFactor.toFixed(2)}</b></div>
-          <div class="bt-kpi"><span>OOS Чистий PnL%</span><b class="${r.oos.netPnlPct>=0?'up':'down'}">${r.oos.netPnlPct>=0?'+':''}${r.oos.netPnlPct.toFixed(2)}%</b></div>
-          <div class="bt-kpi"><span>OOS Ріст депо</span><b class="${r.oos.equityReturnPct>=0?'up':'down'}">${r.oos.equityReturnPct>=0?'+':''}${r.oos.equityReturnPct.toFixed(2)}%</b></div>
-          <div class="bt-kpi"><span>OOS Макс. прос.</span><b class="down">-${r.oos.maxDD.toFixed(2)}%</b></div>
-          <div class="bt-kpi"><span>Train 70% PF</span><b>${r.train.total} уг (${r.train.profitFactor.toFixed(2)})</b></div>
-        </div>
-        <canvas id="btEquity"></canvas>
-        <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:9.6px;color:var(--txt-dim);margin-top:5px;padding:3px 6px;background:rgba(5,8,17,0.55);border-radius:4px;">
-          <span>Сер. Плюс: <b class="up">+${r.oos.avgWin.toFixed(2)}%</b></span>
-          <span>Сер. Мінус: <b class="down">-${r.oos.avgLoss.toFixed(2)}%</b></span>
-          <span>Маточік.: <b class="${r.oos.expectancy>=0?'up':'down'}">${r.oos.expectancy>=0?'+':''}${r.oos.expectancy.toFixed(2)}%/уг</b></span>
-        </div>
-        <div style="font-weight:700;font-size:10.6px;color:#dbeafe;margin-top:8px">Індивідуальні переможці по кожній монеті (Сліпий 30% OOS):</div>
-        <div class="tbl-wrap"><table class="mini-tbl">
-          <thead><tr><th>Мон.</th><th>Стратегія</th><th>Реж.</th><th>OOS Уг</th><th>OOS PF</th><th>OOS PnL%</th></tr></thead>
-          <tbody>
-            ${r.coinTable.map(row => `<tr>
-              <td><b>${row.short}</b></td>
-              <td>${row.active ? row.stratName : '<span style="color:#f87171">PAUSED</span>'}</td>
-              <td>${row.dirMode === 'LONG' ? 'L' : row.dirMode === 'SHORT' ? 'S' : 'L+S'}</td>
-              <td>${row.oosTr}</td>
-              <td class="${row.oosPF>=1.2?'up':row.oosPF>=1.0?'amber':(row.oosTr?'down':'')}">${row.oosTr ? row.oosPF.toFixed(2) : '—'}</td>
-              <td class="${row.oosPnl>=0?'up':'down'}">${row.oosTr ? (row.oosPnl>=0?'+':'') + row.oosPnl.toFixed(2) + '%' : '—'}</td>
-            </tr>`).join('')}
-          </tbody>
-        </table></div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:7px">
-          <button class="btn on-green" style="justify-content:center;padding:6px;font-size:10px" onclick="saveTrainedHtmlFile()">💾 Зберегти HTML з профілями</button>
-          <button class="btn on-cyan" style="justify-content:center;padding:6px;font-size:10px" onclick="exportBrainJson()">📤 Експорт JSON</button>
-        </div>
-      </div>` : ''}
-    `;
-    if (r) setTimeout(drawBtEquityCurve, 20);
   } else if (state.tab === 'signals') {
     const bgCount = state.signals.filter(x => x.fromBg).length;
     const syncBar = `
@@ -5360,7 +4676,7 @@ function renderRightTab() {
           <span>${c.meta.short}: ${(c.lastMlpProb*100).toFixed(1)}%</span>
         </div>
         <div style="font-size:10px;color:var(--txt-dim);line-height:1.48;margin-bottom:6px;">
-          Статус: <b class="${m.trained?'up':'amber'}">${m.trained ? `Навчено (${m.tf}, ${(m.candlesAnalyzed||0).toLocaleString()} св., ${m.trainedAt})` : 'Базові профілі — запустіть «🏆 Турнір»'}</b><br>
+          Статус: <b class="${m.trained?'up':'amber'}">${m.trained ? `Навчено (${m.tf}, ${(m.candlesAnalyzed||0).toLocaleString()} св., ${m.trainedAt})` : 'Базові ваги — запустіть «🎓 Полігон ШІ»'}</b><br>
           ${(() => {
             const mb = nn.getMemoryBalance();
             const barHtml = `<div style="margin:4px 0 5px;padding:5px 6px;background:rgba(5,8,17,0.6);border:1px solid var(--border);border-radius:5px;">
@@ -5489,7 +4805,13 @@ function setTimeframe(tf) {
   renderCoins(); renderMetricsAndLower(); renderRightTab();
 }
 function setTab(t) {
+  if (t === 'tournament') t = 'training';
   state.tab = t;
+  if (t !== 'training' && state.trainingMode) {
+    state.trainingMode = false;
+    updateTrainingBannerUi();
+    drawChart();
+  }
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
   renderRightTab();
 }
@@ -5688,7 +5010,7 @@ async function boot() {
   });
   window.addEventListener('online', () => reconnectAllFeeds());
 
-  addLog('Запуск Azymut 1.23 (5 монет: BTC, ETH, SOL, HYPE, XRP • Вшиті 100k OOS профілі • Конвексний 🚀 Тренд-ER + BTC-Щит).', 'SYS', 'ok');
+  addLog('Запуск Azymut 1.24 (5 монет: BTC, ETH, SOL, HYPE, XRP • Вшиті 100k OOS профілі • Конвексний 🚀 Тренд-ER + BTC-Щит).', 'SYS', 'ok');
   renderCoins(); renderRightTab();
 
   setInterval(() => {
@@ -5722,8 +5044,8 @@ async function boot() {
    12. PORTABLE AI + APK TRANSFER & PLAY-STORE-STYLE IN-APP AUTO-UPDATER
    ============================================================================ */
 const updaterState = {
-  versionName: '1.23',
-  versionCode: 24,
+  versionName: '1.24',
+  versionCode: 25,
   repo: 'vysochak1-collab/Azymut',
   latestApkUrl: '',
   latestVersion: '',

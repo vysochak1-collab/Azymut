@@ -75,7 +75,7 @@ class MonitorService : Service() {
             setReferenceCounted(false)
             acquire()
         }
-        startForeground(1, buildNotification("Azymut 1.23 • Закол + 2 свічки", "Активний моніторинг 5 монет (5m / 15m / 1h)"))
+        startForeground(1, buildNotification("Azymut 1.24 • Закол + 2 свічки", "Активний моніторинг 5 монет (5m / 15m / 1h)"))
         if (!reloadReceiverRegistered) {
             try {
                 val aiFilter = IntentFilter().apply {
