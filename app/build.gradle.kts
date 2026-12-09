@@ -11,8 +11,8 @@ android {
         applicationId = "com.azymut.v1"
         minSdk = 26
         targetSdk = 34
-        versionCode = 29
-        versionName = "1.26"
+        versionCode = 30
+        versionName = "1.27"
     }
 
     signingConfigs {
@@ -21,6 +21,9 @@ android {
             storePassword = "AzymutUpdate2026!"
             keyAlias = "azymut_key"
             keyPassword = "AzymutUpdate2026!"
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
         }
     }
 

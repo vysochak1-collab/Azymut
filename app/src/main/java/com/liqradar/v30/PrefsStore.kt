@@ -42,9 +42,13 @@ class PrefsStore(context: Context) {
     var updateRepo: String
         get() {
             val v = prefs.getString("update_repo", "") ?: ""
-            return if (v.isBlank()) "vysochak1-collab/Azymut" else v
+            val norm = AppUpdater.normalizeRepo(v)
+            return if (norm.isBlank()) "vysochak1-collab/Azymut" else norm
         }
-        set(v) = prefs.edit().putString("update_repo", v.trim()).apply()
+        set(v) {
+            val norm = AppUpdater.normalizeRepo(v)
+            prefs.edit().putString("update_repo", if (norm.isBlank()) v.trim() else norm).apply()
+        }
 
     var lastStatusJson: String
         get() = cachedStatusJson
@@ -138,7 +142,7 @@ class PrefsStore(context: Context) {
                 val sh = obj.optString("signalsHistoryJson", "")
                 if (sh.isNotBlank() && sh != "[]") { signalsHistoryJson = sh; parts.add("Історія сигналів") }
                 val repo = obj.optString("updateRepo", "")
-                if (repo.isNotBlank() && updateRepo.isBlank()) updateRepo = repo
+                if (repo.isNotBlank()) updateRepo = AppUpdater.normalizeRepo(repo)
                 if (obj.has("stopHuntEnabled")) stopHuntEnabled = obj.optBoolean("stopHuntEnabled", true)
                 val dateStr = obj.optString("exportedAt", "")
                 val summary = if (parts.isNotEmpty()) {

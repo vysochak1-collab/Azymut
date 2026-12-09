@@ -448,8 +448,14 @@ object QuantEngine {
         val btcTfBias = if (btcKlines.size >= 25) calcTrendBias(btcKlines) else btcBias
         val btcShock = if (btcKlines.size >= 5) calcBtcShockPct(btcKlines) else 0.0
         if (!isBtc && !isHype && btcCorr >= 0.55) {
-            if (direction == "LONG" && (btcTfBias <= -0.35 || btcBias <= -0.40 || btcShock <= -1.35)) return null
-            if (direction == "SHORT" && (btcTfBias >= 0.35 || btcBias >= 0.40 || btcShock >= 1.35)) return null
+            val btc1hLimit = if (tf == "5m" || tf == "15m") 0.22 else 0.38
+            if (direction == "LONG" && (btcTfBias <= -0.35 || btcBias <= -btc1hLimit || btcShock <= -1.35)) return null
+            if (direction == "SHORT" && (btcTfBias >= 0.35 || btcBias >= btc1hLimit || btcShock >= 1.35)) return null
+        }
+        // Захист 5m/15m угод від входу проти вираженого тренду старшого 1H таймфрейму самої монети
+        if (tf == "5m" || tf == "15m") {
+            if (direction == "LONG" && htf1hBias <= -0.32) return null
+            if (direction == "SHORT" && htf1hBias >= 0.32) return null
         }
 
         // РЕАКЦІЯ ШІ НА РИНКОВІ НОВИНИ (блокує вхід проти термінових FUD/памп-новин)

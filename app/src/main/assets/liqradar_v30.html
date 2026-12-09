@@ -1514,8 +1514,8 @@ class QuantBrainV24 {
     this.wins = d.wins || 0; this.losses = d.losses || 0; this.totalPnlPct = d.totalPnlPct || 0;
     this.lastLoss = d.lastLoss ?? null;
     if (Array.isArray(d.manualReplay) || Array.isArray(d.liveReplay)) {
-      this.manualReplay = Array.isArray(d.manualReplay) ? d.manualReplay.slice(-this.maxManualReplay) : [];
-      this.liveReplay = Array.isArray(d.liveReplay) ? d.liveReplay.slice(-this.maxLiveReplay) : [];
+      this.manualReplay = Array.isArray(d.manualReplay) ? d.manualReplay.filter(it => Array.isArray(it?.x) && it.x.some(v => Math.abs(v) > 1e-6)).slice(-this.maxManualReplay) : [];
+      this.liveReplay = Array.isArray(d.liveReplay) ? d.liveReplay.filter(it => Array.isArray(it?.x) && it.x.some(v => Math.abs(v) > 1e-6)).slice(-this.maxLiveReplay) : [];
     } else if (Array.isArray(d.realReplay)) {
       this.manualReplay = [];
       this.liveReplay = d.realReplay.slice(-this.maxLiveReplay);
@@ -2777,8 +2777,11 @@ function build12QuantFeatures(p, ind, btcCoup, barVol, cvdNorm, dir, extra = {})
 
 function evaluateQuantSignal(sym, bar, prevBar, ind, prof, btcCoup, cvdNorm, ignoreVeto = false) {
   const p = bar.c, isBtc = (sym === 'BTCUSDT'), isHype = (sym === 'HYPEUSDT');
-  const allowLong = prof.dirMode !== 'SHORT';
-  const allowShort = prof.dirMode !== 'LONG';
+  const curEvalTfEarly = prof.tfOverride || (state.bt.running ? state.bt.tf : state.tf);
+  const block1hBear = (curEvalTfEarly === '5m' || curEvalTfEarly === '15m') && (ind.htf1hDir || 0) === -1;
+  const block1hBull = (curEvalTfEarly === '5m' || curEvalTfEarly === '15m') && (ind.htf1hDir || 0) === 1;
+  const allowLong = prof.dirMode !== 'SHORT' && !block1hBear;
+  const allowShort = prof.dirMode !== 'LONG' && !block1hBull;
   const st = prof.strat, param = prof.param;
 
   let dir = null, reason = '', exitRule = STRAT_CATALOG[st]?.exitText || '';
@@ -5349,6 +5352,7 @@ function syncBgSignalsFromAndroid(manual = false) {
     let added = 0, updated = 0;
     for (const bg of bgList) {
       if (!bg || !bg.id || !bg.sym || !state.coins[bg.sym]) continue;
+      if (bg.type === 'PREP') continue;
       const ex = byId.get(bg.id);
       if (ex) {
         // Оновлюємо статус, якщо фоновий сервіс уже закрив сигнал по TP/SL/Розвороту

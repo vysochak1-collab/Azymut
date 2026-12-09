@@ -76,7 +76,7 @@ class MonitorService : Service() {
             setReferenceCounted(false)
             acquire()
         }
-        startForeground(1, buildNotification("Azymut 1.26 • Live OIΔ/VolΔ + Анти-FOMO", "Моніторинг 5 монет (5m / 15m / 1h / 4h) + Новини"))
+        startForeground(1, buildNotification("Azymut 1.27 • Чистий ШІ + PlayProtect Safe", "Моніторинг 5 монет (5m / 15m / 1h / 4h) + Новини"))
         if (!reloadReceiverRegistered) {
             try {
                 val aiFilter = IntentFilter().apply {
@@ -317,8 +317,37 @@ class MonitorService : Service() {
                 else -> "Break-ER"
             }
             val timeStr = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(sig.timestampMs))
+            val feat20Arr = org.json.JSONArray()
+            if (sig.features.size >= 22) {
+                val f22 = sig.features
+                val sgn = if (f22[8] >= 0.0) 1.0 else -1.0
+                val mapped20 = doubleArrayOf(
+                    f22[14] * sgn,
+                    f22[13] * sgn,
+                    kotlin.math.min(1.0, kotlin.math.abs(f22[11])),
+                    if (f22[13] * sgn > 0.0) 1.0 else if (f22[13] * sgn < 0.0) -1.0 else 0.0,
+                    f22[11] * sgn,
+                    f22[6] * sgn,
+                    -f22[0] * sgn,
+                    (f22[2] * 1.65).coerceIn(-1.0, 1.0),
+                    f22[21],
+                    0.70,
+                    f22[21] * 0.65,
+                    f22[1] * sgn,
+                    f22[16] * sgn,
+                    f22[13] * sgn,
+                    f22[15] * sgn,
+                    f22[18],
+                    f22[19],
+                    f22[20],
+                    f22[11] * sgn,
+                    f22[17]
+                )
+                for (v in mapped20) feat20Arr.put(v.coerceIn(-1.25, 1.25))
+            }
             val obj = JSONObject().apply {
                 put("id", "BG_${sig.symbol}_${sig.timeframe}_${sig.timestampMs}")
+                if (feat20Arr.length() == 20) put("features", feat20Arr)
                 put("type", if (sig.isPrepareAlert) "PREP" else "ENTRY")
                 put("tf", sig.timeframe)
                 put("isIndependent", false)

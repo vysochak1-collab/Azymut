@@ -3,13 +3,8 @@ package com.liqradar.v30
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
-import android.provider.Settings
-import androidx.core.content.FileProvider
 import androidx.core.content.pm.PackageInfoCompat
 import org.json.JSONObject
-import java.io.File
-import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -18,11 +13,11 @@ object AppUpdater {
     fun getInstalledVersion(context: Context): Pair<String, Long> {
         return try {
             val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-            val vName = pInfo.versionName ?: "1.26"
+            val vName = pInfo.versionName ?: "1.27"
             val vCode = PackageInfoCompat.getLongVersionCode(pInfo)
             Pair(vName, vCode)
         } catch (_: Exception) {
-            Pair("1.26", 29L)
+            Pair("1.27", 30L)
         }
     }
 
@@ -31,7 +26,11 @@ object AppUpdater {
         s = s.removePrefix("https://github.com/").removePrefix("http://github.com/").removePrefix("github.com/")
         s = s.removeSuffix(".git").trim('/')
         val parts = s.split("/").filter { it.isNotBlank() }
-        return if (parts.size >= 2) "${parts[0]}/${parts[1]}" else ""
+        return if (parts.size >= 2) {
+            val owner = parts[0]
+            val repoName = if (parts[1].equals("azymut", ignoreCase = true)) "Azymut" else parts[1]
+            "$owner/$repoName"
+        } else ""
     }
 
     private fun parseVersionScore(ver: String): Long {
@@ -52,7 +51,7 @@ object AppUpdater {
         }
         val repo = normalizeRepo(if (repoRaw.isBlank()) "vysochak1-collab/Azymut" else repoRaw)
         if (repo.isBlank()) {
-            out.put("error", "Вкажіть ваш GitHub-репозиторій (наприклад: username/azymut)")
+            out.put("error", "Вкажіть ваш GitHub-репозиторій (наприклад: vysochak1-collab/Azymut)")
             return out
         }
         out.put("repo", repo)
@@ -65,7 +64,7 @@ object AppUpdater {
                 val listTxt = httpGetText("https://api.github.com/repos/$repo/releases?per_page=1")
                 val arr = if (!listTxt.isNullOrBlank()) org.json.JSONArray(listTxt) else null
                 if (arr != null && arr.length() > 0) arr.getJSONObject(0)
-                else return out.apply { put("error", "Релізів ще немає або невірна адреса $repo (перевірте, що репозиторій публічний і в Actions горить зелена галочка)") }
+                else return out.apply { put("error", "Релізів ще немає або невірна адреса $repo") }
             }
             val tagName = rel.optString("tag_name", "").removePrefix("v").removePrefix("V")
             val releaseNotes = rel.optString("body", "")
@@ -134,66 +133,13 @@ object AppUpdater {
         onProgress: (Int, String) -> Unit
     ) {
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
-                onProgress(-2, "Дозвольте встановлення оновлень для Azymut у вікні Android, а потім натисніть «Оновити» ще раз.")
-                val permIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
-                    data = Uri.parse("package:${context.packageName}")
-                    flags = Intent.FLAG_ACTIVITY_NEW_TASK
-                }
-                context.startActivity(permIntent)
-                return
-            }
-
-            onProgress(2, "Підключення до сервера оновлень...")
-            val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-            val dstFile = File(updatesDir, "azymut_update.apk")
-            if (dstFile.exists()) dstFile.delete()
-
-            val conn = openFollowingRedirects(apkUrl)
-                ?: run {
-                    onProgress(-1, "Не вдалося підключитись до файлу оновлення")
-                    return
-                }
-
-            val totalBytes = conn.contentLengthLong
-            var downloaded = 0L
-            var lastReported = -1
-
-            conn.inputStream.use { input ->
-                FileOutputStream(dstFile).use { output ->
-                    val buf = ByteArray(16384)
-                    while (true) {
-                        val read = input.read(buf)
-                        if (read == -1) break
-                        output.write(buf, 0, read)
-                        downloaded += read
-                        if (totalBytes > 0L) {
-                            val pct = ((downloaded * 100L) / totalBytes).toInt().coerceIn(1, 99)
-                            if (pct != lastReported && (pct - lastReported >= 3 || pct >= 99)) {
-                                lastReported = pct
-                                onProgress(pct, "Завантаження оновлення: $pct% (${"%.1f".format(downloaded / 1048576.0)} МБ)")
-                            }
-                        }
-                    }
-                }
-            }
-            conn.disconnect()
-
-            if (!dstFile.exists() || dstFile.length() < 100_000L) {
-                onProgress(-1, "Завантажений APK пошкоджено або занадто малий")
-                return
-            }
-
-            onProgress(100, "Завантажено! Запуск інсталятора Android...")
-            val apkUri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", dstFile)
-            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                setDataAndType(apkUri, "application/vnd.android.package-archive")
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            onProgress(100, "Відкриття завантаження APK у браузері Android...")
+            val viewIntent = Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            context.startActivity(installIntent)
+            context.startActivity(viewIntent)
         } catch (e: Exception) {
-            onProgress(-1, "Помилка оновлення: ${e.message}")
+            onProgress(-1, "Не вдалося відкрити посилання оновлення: ${e.message}")
         }
     }
 
@@ -204,7 +150,7 @@ object AppUpdater {
             conn.instanceFollowRedirects = false
             conn.connectTimeout = 10000
             conn.readTimeout = 20000
-            conn.setRequestProperty("User-Agent", "AzymutUpdater/1.26")
+            conn.setRequestProperty("User-Agent", "AzymutUpdater/1.27")
             if (urlStr.contains("api.github.com")) conn.setRequestProperty("Accept", "application/vnd.github+json")
             val code = conn.responseCode
             if (code in 301..308) {

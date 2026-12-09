@@ -190,18 +190,11 @@ class MainActivity : AppCompatActivity() {
 
     private fun openBatteryOptimizationSettings() {
         try {
-            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
-                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
-                    data = Uri.parse("package:$packageName")
-                }
-                startActivity(intent)
+            val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                data = Uri.parse("package:$packageName")
             }
-        } catch (_: Exception) {
-            try {
-                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
-            } catch (_: Exception) {}
-        }
+            startActivity(intent)
+        } catch (_: Exception) {}
     }
 
     private fun shareExperienceInternal(includeApk: Boolean, latestWebViewBrainJson: String) {
