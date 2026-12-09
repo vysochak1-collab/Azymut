@@ -18,11 +18,11 @@ object AppUpdater {
     fun getInstalledVersion(context: Context): Pair<String, Long> {
         return try {
             val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-            val vName = pInfo.versionName ?: "1.25"
+            val vName = pInfo.versionName ?: "1.26"
             val vCode = PackageInfoCompat.getLongVersionCode(pInfo)
             Pair(vName, vCode)
         } catch (_: Exception) {
-            Pair("1.25", 27L)
+            Pair("1.26", 29L)
         }
     }
 
@@ -204,7 +204,7 @@ object AppUpdater {
             conn.instanceFollowRedirects = false
             conn.connectTimeout = 10000
             conn.readTimeout = 20000
-            conn.setRequestProperty("User-Agent", "AzymutUpdater/1.25")
+            conn.setRequestProperty("User-Agent", "AzymutUpdater/1.26")
             if (urlStr.contains("api.github.com")) conn.setRequestProperty("Accept", "application/vnd.github+json")
             val code = conn.responseCode
             if (code in 301..308) {

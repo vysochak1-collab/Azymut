@@ -40,7 +40,13 @@ object SyntheticCurriculumEngine {
         SyntheticArchetype("clean_pullback_3m", "Відкат за трендом + 3m тригер", true),
         SyntheticArchetype("trap_fomo_top",     "FOMO-перегрів на піку", false),
         SyntheticArchetype("clean_range_2c",    "Боковик: Закол + 2 свічки (низ флету)", true),
-        SyntheticArchetype("trap_late_2c",      "Запізнілий вхід 2 св. у стелю боковика", false)
+        SyntheticArchetype("trap_late_2c",      "Запізнілий вхід 2 св. у стелю боковика", false),
+        SyntheticArchetype("clean_squeeze_macd","BB Squeeze + MACD вихід зі стиснення", true),
+        SyntheticArchetype("clean_oi_vol_cont", "Відкат EMA10 + OIΔ + VolΔ продовження", true),
+        SyntheticArchetype("clean_climax_hl",   "Ретест зони кульмінації HL + мінус Funding", true),
+        SyntheticArchetype("trap_xrp_knife_oi", "Пастка XRP: ріст OI + стрибок L/S на зливі", false),
+        SyntheticArchetype("trap_squeeze_exh",  "Шорт-сквіз без палива: ціна↑ а OI↓", false),
+        SyntheticArchetype("trap_funding_div",  "Перегрів Funding + дивергенція VolΔ на піку", false)
     )
 
     private fun gauss(rnd: Random): Double {
@@ -295,6 +301,111 @@ object SyntheticCurriculumEngine {
                 f[20] = 0.0
                 f[21] = nRange(rnd, -0.42, 0.22)
             }
+            "clean_squeeze_macd" -> {
+                f[0] = nRange(rnd, 0.22 * d, 0.14)
+                f[1] = nRange(rnd, 0.54 * d, 0.16)
+                f[2] = nRange(rnd, 0.35, 0.18) // помірний старт об'єму як на SOL 1h
+                f[3] = nRange(rnd, 0.42 * d, 0.18)
+                f[9] = 0.0
+                f[11] = nRange(rnd, 0.65 * d, 0.16)
+                f[13] = nRange(rnd, 0.50 * d, 0.20)
+                f[14] = nRange(rnd, 0.45 * d, 0.22)
+                f[15] = nRange(rnd, 0.35 * d, 0.24)
+                f[16] = nRange(rnd, 0.62 * d, 0.16)
+                f[17] = nRange(rnd, 0.55, 0.18)
+                f[18] = nRange(rnd, 0.40, 0.18)
+                f[19] = nRange(rnd, 0.55, 0.18)
+                f[20] = nRange(rnd, 0.30, 0.25, 0.0, 1.0)
+                f[21] = nRange(rnd, 0.50, 0.20)
+            }
+            "clean_oi_vol_cont" -> {
+                f[0] = nRange(rnd, 0.18 * d, 0.14)
+                f[1] = nRange(rnd, 0.66 * d, 0.15) // сильна Volume Delta
+                f[2] = nRange(rnd, 0.50, 0.18)
+                f[3] = nRange(rnd, 0.50 * d, 0.18)
+                f[5] = nRange(rnd, 0.04 * d, 0.10) // здоровий низький Funding
+                f[9] = 0.0
+                f[11] = nRange(rnd, 0.58 * d, 0.16)
+                f[13] = nRange(rnd, 0.65 * d, 0.16)
+                f[14] = nRange(rnd, 0.60 * d, 0.18)
+                f[15] = nRange(rnd, 0.50 * d, 0.20)
+                f[16] = nRange(rnd, 0.70 * d, 0.14)
+                f[17] = nRange(rnd, 0.68, 0.15)
+                f[18] = nRange(rnd, 0.42, 0.18)
+                f[19] = nRange(rnd, 0.65, 0.16)
+                f[20] = nRange(rnd, 0.65, 0.25, 0.0, 1.0) // магніт 4H FVG попереду
+                f[21] = nRange(rnd, 0.60, 0.18)
+            }
+            "clean_climax_hl" -> {
+                f[0] = nRange(rnd, -0.18 * d, 0.16)
+                f[1] = nRange(rnd, 0.48 * d, 0.18)
+                f[2] = nRange(rnd, 0.42, 0.20)
+                f[3] = nRange(rnd, 0.44 * d, 0.18)
+                f[5] = nRange(rnd, -0.55 * d, 0.16) // контр-фандінг (мінус при LONG = шорти натовпу)
+                f[9] = 0.33
+                f[11] = nRange(rnd, 0.45 * d, 0.18)
+                f[13] = nRange(rnd, 0.30 * d, 0.24)
+                f[14] = nRange(rnd, 0.25 * d, 0.26)
+                f[15] = nRange(rnd, 0.20 * d, 0.28)
+                f[16] = nRange(rnd, 0.66 * d, 0.16)
+                f[17] = nRange(rnd, 0.40, 0.22)
+                f[18] = nRange(rnd, 0.35, 0.20)
+                f[19] = nRange(rnd, 0.58, 0.18)
+                f[20] = nRange(rnd, 0.55, 0.25, 0.0, 1.0)
+                f[21] = nRange(rnd, 0.30, 0.24)
+            }
+            "trap_xrp_knife_oi" -> {
+                f[0] = nRange(rnd, -0.25 * d, 0.18)
+                f[1] = nRange(rnd, -0.52 * d, 0.18) // червона Vol Delta (продавці тиснуть)
+                f[2] = nRange(rnd, 0.20, 0.22)
+                f[3] = nRange(rnd, -0.35 * d, 0.20)
+                f[9] = 0.67
+                f[11] = nRange(rnd, -0.45 * d, 0.20)
+                f[13] = nRange(rnd, -0.20 * d, 0.24)
+                f[14] = nRange(rnd, -0.15 * d, 0.26)
+                f[15] = nRange(rnd, 0.0, 0.26)
+                f[16] = nRange(rnd, -0.65 * d, 0.16)
+                f[17] = nRange(rnd, -0.28, 0.22)
+                f[18] = nRange(rnd, 0.68, 0.16)      // натовп стрибнув у L/S (2.23) на падінні!
+                f[19] = nRange(rnd, -0.48, 0.18)
+                f[20] = nRange(rnd, 0.70, 0.20, 0.3, 1.0) // виглядає як FVG, але це пастка до збору стопів!
+                f[21] = nRange(rnd, -0.20, 0.24)
+            }
+            "trap_squeeze_exh" -> {
+                f[0] = nRange(rnd, 0.65 * d, 0.14)
+                f[1] = nRange(rnd, -0.20 * d, 0.20) // Vol Delta вже згасає
+                f[2] = nRange(rnd, 0.35, 0.22)
+                f[3] = nRange(rnd, -0.40 * d, 0.20)
+                f[9] = 0.0
+                f[11] = nRange(rnd, 0.25 * d, 0.22)
+                f[13] = nRange(rnd, 0.15 * d, 0.26)
+                f[14] = nRange(rnd, 0.10 * d, 0.26)
+                f[15] = nRange(rnd, 0.0, 0.26)
+                f[16] = nRange(rnd, -0.52 * d, 0.18)
+                f[17] = nRange(rnd, -0.20, 0.22)
+                f[18] = nRange(rnd, -0.35, 0.20)
+                f[19] = nRange(rnd, -0.70, 0.16)     // вихід OI (шорти закрились, нового палива нема)
+                f[20] = 0.0
+                f[21] = nRange(rnd, -0.15, 0.24)
+            }
+            "trap_funding_div" -> {
+                f[0] = nRange(rnd, 0.72 * d, 0.14)
+                f[1] = nRange(rnd, -0.58 * d, 0.16) // жорстка дивергенція VolΔ на піку
+                f[2] = nRange(rnd, 0.15, 0.22)
+                f[3] = nRange(rnd, -0.55 * d, 0.18)
+                f[5] = nRange(rnd, 0.82 * d, 0.12)  // сильно перегрітий Funding!
+                f[9] = 0.0
+                f[11] = nRange(rnd, -0.10 * d, 0.22)
+                f[13] = nRange(rnd, 0.20 * d, 0.26)
+                f[14] = nRange(rnd, 0.15 * d, 0.26)
+                f[15] = nRange(rnd, 0.10 * d, 0.26)
+                f[16] = nRange(rnd, -0.60 * d, 0.18)
+                f[17] = nRange(rnd, -0.30, 0.22)
+                f[18] = nRange(rnd, 0.72, 0.16)
+                f[19] = nRange(rnd, -0.65, 0.18)
+                f[20] = 0.0
+                f[21] = nRange(rnd, -0.25, 0.24)
+            }
             else -> { // trap_fomo_top
                 f[0] = nRange(rnd, 0.76 * d, 0.12)    // overheated RSI > 82 / < 18!
                 f[1] = nRange(rnd, -0.25 * d, 0.22)   // CVD stalling/diverging
@@ -323,7 +434,7 @@ object SyntheticCurriculumEngine {
      * Тренує фонову нейромережу на збалансованому синтетичному полігоні
      * та проводить незалежний сліпий екзамен (600 нових сценаріїв).
      */
-    fun trainCurriculum(nn: NeuralNet, totalScenarios: Int = 4800): JSONObject {
+    fun trainCurriculum(nn: NeuralNet, totalScenarios: Int = 6000): JSONObject {
         val count = totalScenarios.coerceIn(1200, 12000)
         val rnd = Random(System.currentTimeMillis())
         val trainSamples = ArrayList<Pair<DoubleArray, Double>>(count)

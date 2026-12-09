@@ -30,6 +30,10 @@ data class MultiExchangeMTFSnapshot(
     val fundingRate: Double,
     val openInterest: Double,
     val oiChgPct: Double = 0.0,
+    val oiDelta5mPct: Double = 0.0,
+    val oiDelta15mPct: Double = 0.0,
+    val oiDelta1hPct: Double = 0.0,
+    val oiDelta4hPct: Double = 0.0,
     val orderbookImbalance: Double,
     val aggLsRatio: Double = 1.0,
     val aggLsDelta: Double = 0.0,
@@ -59,16 +63,18 @@ object ExchangeClient {
 
     private val klineCache = ConcurrentHashMap<String, CachedKlines>()
     private val prevOiMap = ConcurrentHashMap<String, Pair<Double, Long>>()
+    private val oiHistCache = ConcurrentHashMap<String, Pair<Double, Long>>()
+    private val candleOpenOiMap = ConcurrentHashMap<String, Pair<Long, Double>>()
 
     suspend fun fetchMTFSnapshotParallel(symbol: String): MultiExchangeMTFSnapshot? = coroutineScope {
         val now = System.currentTimeMillis()
 
-        val k3mDef = async(Dispatchers.IO) { getKlinesCached(symbol, "3m", 45, 8_000L, now) }
-        val k5mDef = async(Dispatchers.IO) { getKlinesCached(symbol, "5m", 65, 10_000L, now) }
-        val k15Def = async(Dispatchers.IO) { getKlinesCached(symbol, "15m", 65, 18_000L, now) }
-        val k1hDef = async(Dispatchers.IO) { getKlinesCached(symbol, "1h", 65, 60_000L, now) }
-        val k4hDef = async(Dispatchers.IO) { getKlinesCached(symbol, "4h", 65, 180_000L, now) }
-        val k1dDef = async(Dispatchers.IO) { getKlinesCached(symbol, "1d", 65, 600_000L, now) }
+        val k3mDef = async(Dispatchers.IO) { getKlinesCached(symbol, "3m", 45, 5_000L, now) }
+        val k5mDef = async(Dispatchers.IO) { getKlinesCached(symbol, "5m", 80, 6_000L, now) }
+        val k15Def = async(Dispatchers.IO) { getKlinesCached(symbol, "15m", 85, 8_000L, now) }
+        val k1hDef = async(Dispatchers.IO) { getKlinesCached(symbol, "1h", 95, 12_000L, now) }
+        val k4hDef = async(Dispatchers.IO) { getKlinesCached(symbol, "4h", 120, 20_000L, now) }
+        val k1dDef = async(Dispatchers.IO) { getKlinesCached(symbol, "1d", 65, 300_000L, now) }
 
         val binFutDef = async(Dispatchers.IO) { fetchBinanceFuturesPrice(symbol) }
         val binSpotDef = async(Dispatchers.IO) { fetchBinanceSpotPrice(symbol) }
@@ -80,6 +86,10 @@ object ExchangeClient {
         val oiDef = async(Dispatchers.IO) { fetchBinanceOI(symbol) }
         val obDef = async(Dispatchers.IO) { fetchBinanceOrderbookImbalance(symbol) }
         val lsDef = async(Dispatchers.IO) { fetchAggregatedLsRatio(symbol) }
+        val oiD5Def = async(Dispatchers.IO) { getOiDeltaCached(symbol, "5m", 10_000L, now) }
+        val oiD15Def = async(Dispatchers.IO) { getOiDeltaCached(symbol, "15m", 12_000L, now) }
+        val oiD1hDef = async(Dispatchers.IO) { getOiDeltaCached(symbol, "1h", 15_000L, now) }
+        val oiD4hDef = async(Dispatchers.IO) { getOiDeltaCached(symbol, "4h", 25_000L, now) }
 
         val k3m = k3mDef.await()
         val k5m = k5mDef.await()
@@ -110,6 +120,27 @@ object ExchangeClient {
         val baseOi = prevOiMap[symbol]?.first ?: curOi
         val oiChgPctVal = if (baseOi > 0.0 && curOi > 0.0) ((curOi - baseOi) / baseOi) * 100.0 else 0.0
 
+        fun liveCandleOiDelta(tfKey: String, barOpenTs: Long, histVal: Double?): Double {
+            if (curOi <= 0.0 || barOpenTs <= 0L) return histVal ?: oiChgPctVal
+            val mapKey = "$symbol|$tfKey"
+            val rec = candleOpenOiMap[mapKey]
+            val openOi = if (rec == null || rec.first != barOpenTs) {
+                candleOpenOiMap[mapKey] = Pair(barOpenTs, curOi)
+                curOi
+            } else rec.second
+            val liveDelta = if (openOi > 0.0) ((curOi - openOi) / openOi) * 100.0 else 0.0
+            return when {
+                histVal == null -> liveDelta
+                kotlin.math.abs(liveDelta) >= 0.04 -> liveDelta * 0.70 + histVal * 0.30
+                else -> histVal
+            }
+        }
+
+        val liveOi5m = liveCandleOiDelta("5m", k5m.lastOrNull()?.openTime ?: 0L, oiD5Def.await())
+        val liveOi15m = liveCandleOiDelta("15m", k15.lastOrNull()?.openTime ?: 0L, oiD15Def.await())
+        val liveOi1h = liveCandleOiDelta("1h", k1h.lastOrNull()?.openTime ?: 0L, oiD1hDef.await())
+        val liveOi4h = liveCandleOiDelta("4h", k4h.lastOrNull()?.openTime ?: 0L, oiD4hDef.await())
+
         MultiExchangeMTFSnapshot(
             symbol = symbol,
             binanceFuturesPrice = binanceFut,
@@ -120,6 +151,10 @@ object ExchangeClient {
             fundingRate = fundDef.await(),
             openInterest = curOi,
             oiChgPct = oiChgPctVal,
+            oiDelta5mPct = liveOi5m,
+            oiDelta15mPct = liveOi15m,
+            oiDelta1hPct = liveOi1h,
+            oiDelta4hPct = liveOi4h,
             orderbookImbalance = obDef.await(),
             aggLsRatio = lsDef.await().first,
             aggLsDelta = lsDef.await().second,
@@ -250,6 +285,30 @@ object ExchangeClient {
         return try { JSONObject(txt).optString("openInterest", "0").toDoubleOrNull() ?: 0.0 } catch (_: Exception) { 0.0 }
     }
 
+
+    private fun getOiDeltaCached(symbol: String, period: String, ttlMs: Long, now: Long): Double? {
+        val key = "$symbol|$period"
+        val cached = oiHistCache[key]
+        if (cached != null && now - cached.second < ttlMs) return cached.first
+        val fresh = fetchBinanceOiDeltaPct(symbol, period)
+        if (fresh != null) {
+            oiHistCache[key] = Pair(fresh, now)
+            return fresh
+        }
+        return cached?.first
+    }
+
+    private fun fetchBinanceOiDeltaPct(symbol: String, period: String): Double? {
+        val txt = httpGet("https://fapi.binance.com/futures/data/openInterestHist?symbol=$symbol&period=$period&limit=3") ?: return null
+        return try {
+            val arr = JSONArray(txt)
+            if (arr.length() >= 2) {
+                val cur = arr.getJSONObject(arr.length() - 1).optString("sumOpenInterest", "0").toDoubleOrNull() ?: 0.0
+                val prev = arr.getJSONObject(arr.length() - 2).optString("sumOpenInterest", "0").toDoubleOrNull() ?: 0.0
+                if (prev > 0.0 && cur > 0.0) ((cur - prev) / prev) * 100.0 else null
+            } else null
+        } catch (_: Exception) { null }
+    }
 
     private fun fetchAggregatedLsRatio(symbol: String): Pair<Double, Double> {
         val ratios = mutableListOf<Pair<Double, Double>>()

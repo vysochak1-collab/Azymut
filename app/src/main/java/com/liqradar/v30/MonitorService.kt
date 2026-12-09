@@ -76,7 +76,7 @@ class MonitorService : Service() {
             setReferenceCounted(false)
             acquire()
         }
-        startForeground(1, buildNotification("Azymut 1.25 • 4h + Новини ШІ", "Моніторинг 5 монет (5m / 15m / 1h / 4h) + Новини"))
+        startForeground(1, buildNotification("Azymut 1.26 • Live OIΔ/VolΔ + Анти-FOMO", "Моніторинг 5 монет (5m / 15m / 1h / 4h) + Новини"))
         if (!reloadReceiverRegistered) {
             try {
                 val aiFilter = IntentFilter().apply {
@@ -106,7 +106,7 @@ class MonitorService : Service() {
             // 1. Миттєве стартове навчання на Синтетичному Полігоні (12 контрастних сценаріїв ринку)
             if (!nn.pretrainCompleted) {
                 launch(Dispatchers.Default) {
-                    SyntheticCurriculumEngine.trainCurriculum(nn, 4800)
+                    SyntheticCurriculumEngine.trainCurriculum(nn, 6000)
                     prefs.neuralWeightsJson = nn.serialize()
                     prefs.neuralMemoryJson = nn.serializeMemory()
                     prefs.strategyProfilerJson = profiler.serialize()
@@ -295,7 +295,7 @@ class MonitorService : Service() {
 
                 } catch (_: Exception) {
                 }
-                delay(12_000L)
+                delay(6_000L)
             }
         }
     }
