@@ -131,10 +131,8 @@ class MonitorService : Service() {
                                 else -> "🟡 МАКРО-НОВИНА"
                             }
                             notifySignal("📰 $badge ($coinsStr)", "${urgNews.title} • ${intel.reactionSummary}")
-                            val tgNews = "📰 <b>$badge [$coinsStr]</b> (${urgNews.source})
-" +
-                                    "${urgNews.title}
-" +
+                            val tgNews = "📰 <b>$badge [$coinsStr]</b> (${urgNews.source})\n" +
+                                    "${urgNews.title}\n" +
                                     "🤖 <b>Реакція ШІ:</b> ${intel.reactionSummary}"
                             ExchangeClient.sendTelegram(prefs.tgToken, prefs.tgChatId, tgNews)
                         }
