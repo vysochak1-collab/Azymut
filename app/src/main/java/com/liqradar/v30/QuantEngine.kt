@@ -419,7 +419,8 @@ object QuantEngine {
         val b1hStr = if (htf1hBias > 0.15) "1H:BULL" else if (htf1hBias < -0.15) "1H:BEAR" else "1H:FLAT"
         val btcTag = if (isBtc) "BTC Лідер" else if (isHype) "HYPE незал." else "BTC r=${"%.2f".format(btcCorr)}✓"
         val notePart = if (bestCandidate.note.isNotBlank()) " • ${bestCandidate.note}" else ""
-        val confTag = "Vol ${"%.1f".format(volRatio)}x • Δ=${"%+.0f".format(deltaRatio * 100)}%${if (snap.oiChgPct >= 0.15) " • OI+${"%.1f".format(snap.oiChgPct)}%" else ""}"
+        val oiPart = if (snap.oiChgPct >= 0.15) " • OI+" + "%.1f".format(snap.oiChgPct) + "%" else ""
+        val confTag = "Vol ${"%.1f".format(volRatio)}x • Δ=${"%+.0f".format(deltaRatio * 100)}%$oiPart"
         val htfLabel = "$b1hStr • $btcTag$notePart • $confTag"
 
         return TradeSignal(
@@ -551,10 +552,10 @@ object QuantEngine {
         val (bullFvg, bearFvg) = findNearestFvg(window, atr)
         val fvgLongConfirm = volRatio >= 1.30 && deltaRatio >= 0.18 && (aggLsDelta >= 0.035 || obImbalance >= 0.18) && curr.close > curr.open && bodyPct >= 0.40
         val fvgShortConfirm = volRatio >= 1.30 && deltaRatio <= -0.18 && (aggLsDelta <= -0.035 || obImbalance <= -0.18) && curr.close < curr.open && bodyPct >= 0.40
-        if (!fomoLong && bullFvg != null && curr.low <= bullFvg.eq * 1.001 && curr.close >= bullFvg.lo && fvgLongConfirm) {
+        if (!fomoLong && bullFvg != null && curr.low <= bullFvg.eq * 1.001 && curr.close >= bullFvg.low && fvgLongConfirm) {
             list.add(CandidateSetup(StrategyType.FVG_IMBALANCE, "LONG", 88))
         }
-        if (!fomoShort && bearFvg != null && curr.high >= bearFvg.eq * 0.999 && curr.close <= bearFvg.hi && fvgShortConfirm) {
+        if (!fomoShort && bearFvg != null && curr.high >= bearFvg.eq * 0.999 && curr.close <= bearFvg.high && fvgShortConfirm) {
             list.add(CandidateSetup(StrategyType.FVG_IMBALANCE, "SHORT", 88))
         }
 

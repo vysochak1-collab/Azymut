@@ -58,19 +58,14 @@ object AppUpdater {
         out.put("repo", repo)
 
         return try {
-            var rel: JSONObject? = null
             val latestTxt = httpGetText("https://api.github.com/repos/$repo/releases/latest")
-            if (!latestTxt.isNullOrBlank()) {
-                rel = JSONObject(latestTxt)
+            val rel: JSONObject = if (!latestTxt.isNullOrBlank()) {
+                JSONObject(latestTxt)
             } else {
                 val listTxt = httpGetText("https://api.github.com/repos/$repo/releases?per_page=1")
-                if (!listTxt.isNullOrBlank()) {
-                    val arr = org.json.JSONArray(listTxt)
-                    if (arr.length() > 0) rel = arr.getJSONObject(0)
-                }
-            }
-            if (rel == null) {
-                return out.apply { put("error", "Релізів ще немає або невірна адреса $repo (перевірте, що репозиторій публічний і в Actions горить зелена галочка)") }
+                val arr = if (!listTxt.isNullOrBlank()) org.json.JSONArray(listTxt) else null
+                if (arr != null && arr.length() > 0) arr.getJSONObject(0)
+                else return out.apply { put("error", "Релізів ще немає або невірна адреса $repo (перевірте, що репозиторій публічний і в Actions горить зелена галочка)") }
             }
             val tagName = rel.optString("tag_name", "").removePrefix("v").removePrefix("V")
             val releaseNotes = rel.optString("body", "")

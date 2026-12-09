@@ -102,6 +102,13 @@ object ExchangeClient {
         } else 0.0
 
         val spotSpread = if (binanceSpot > 0.0) ((binanceFut - binanceSpot) / binanceSpot) * 100.0 else 0.0
+        val curOi = oiDef.await()
+        val prevOiRec = prevOiMap[symbol]
+        if (curOi > 0.0 && (prevOiRec == null || now - prevOiRec.second > 25 * 60 * 1000L)) {
+            prevOiMap[symbol] = Pair(curOi, now)
+        }
+        val baseOi = prevOiMap[symbol]?.first ?: curOi
+        val oiChgPctVal = if (baseOi > 0.0 && curOi > 0.0) ((curOi - baseOi) / baseOi) * 100.0 else 0.0
 
         MultiExchangeMTFSnapshot(
             symbol = symbol,
@@ -111,17 +118,8 @@ object ExchangeClient {
             maxDivergencePct = maxDiv,
             spotFuturesSpreadPct = spotSpread,
             fundingRate = fundDef.await(),
-            openInterest = oiDef.await().also { curOi ->
-                val prev = prevOiMap[symbol]
-                if (curOi > 0.0 && (prev == null || now - prev.second > 25 * 60 * 1000L)) {
-                    prevOiMap[symbol] = Pair(curOi, now)
-                }
-            },
-            oiChgPct = run {
-                val curOi = oiDef.await()
-                val baseOi = prevOiMap[symbol]?.first ?: curOi
-                if (baseOi > 0.0 && curOi > 0.0) ((curOi - baseOi) / baseOi) * 100.0 else 0.0
-            },
+            openInterest = curOi,
+            oiChgPct = oiChgPctVal,
             orderbookImbalance = obDef.await(),
             aggLsRatio = lsDef.await().first,
             aggLsDelta = lsDef.await().second,
