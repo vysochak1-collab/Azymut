@@ -11,8 +11,8 @@ android {
         applicationId = "com.azymut.v1"
         minSdk = 26
         targetSdk = 34
-        versionCode = 22
-        versionName = "1.21"
+        versionCode = 24
+        versionName = "1.23"
     }
 
     signingConfigs {

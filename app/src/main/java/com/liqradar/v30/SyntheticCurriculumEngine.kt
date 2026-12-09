@@ -38,7 +38,9 @@ object SyntheticCurriculumEngine {
         SyntheticArchetype("clean_btc_hype",    "Підтримка BTC / Незалежний HYPE", true),
         SyntheticArchetype("trap_vs_btc_crash", "Альткоїн проти обвалу BTC", false),
         SyntheticArchetype("clean_pullback_3m", "Відкат за трендом + 3m тригер", true),
-        SyntheticArchetype("trap_fomo_top",     "FOMO-перегрів на піку", false)
+        SyntheticArchetype("trap_fomo_top",     "FOMO-перегрів на піку", false),
+        SyntheticArchetype("clean_range_2c",    "Боковик: Закол + 2 свічки (низ флету)", true),
+        SyntheticArchetype("trap_late_2c",      "Запізнілий вхід 2 св. у стелю боковика", false)
     )
 
     private fun gauss(rnd: Random): Double {
@@ -258,6 +260,40 @@ object SyntheticCurriculumEngine {
                 f[19] = nRange(rnd, 0.58, 0.18)
                 f[20] = nRange(rnd, 0.60, 0.25, 0.0, 1.0)
                 f[21] = nRange(rnd, 0.50, 0.20)
+            }
+            "clean_range_2c" -> {
+                f[0] = nRange(rnd, -0.15 * d, 0.14)
+                f[1] = nRange(rnd, 0.56 * d, 0.16)
+                f[2] = nRange(rnd, 0.58, 0.18)
+                f[3] = nRange(rnd, 0.48 * d, 0.18)
+                f[9] = 1.0 // RANGE_2C_SWEEP
+                f[11] = nRange(rnd, 0.58 * d, 0.16)
+                f[13] = nRange(rnd, 0.25 * d, 0.25)
+                f[14] = nRange(rnd, 0.20 * d, 0.25)
+                f[15] = nRange(rnd, 0.15 * d, 0.25)
+                f[16] = nRange(rnd, 0.72 * d, 0.14)
+                f[17] = nRange(rnd, 0.35, 0.22)
+                f[18] = nRange(rnd, 0.46, 0.18)
+                f[19] = nRange(rnd, 0.66, 0.18)
+                f[20] = nRange(rnd, 0.45, 0.25, 0.0, 1.0)
+                f[21] = nRange(rnd, 0.38, 0.22)
+            }
+            "trap_late_2c" -> {
+                f[0] = nRange(rnd, 0.62 * d, 0.14)
+                f[1] = nRange(rnd, -0.18 * d, 0.20)
+                f[2] = nRange(rnd, -0.10, 0.22)
+                f[3] = nRange(rnd, -0.42 * d, 0.20)
+                f[9] = 1.0
+                f[11] = nRange(rnd, 0.12 * d, 0.20)
+                f[13] = nRange(rnd, -0.35 * d, 0.22)
+                f[14] = nRange(rnd, -0.30 * d, 0.24)
+                f[15] = nRange(rnd, -0.20 * d, 0.26)
+                f[16] = nRange(rnd, -0.45 * d, 0.20)
+                f[17] = nRange(rnd, -0.35, 0.20)
+                f[18] = nRange(rnd, 0.30, 0.22)
+                f[19] = nRange(rnd, -0.52, 0.18)
+                f[20] = 0.0
+                f[21] = nRange(rnd, -0.42, 0.22)
             }
             else -> { // trap_fomo_top
                 f[0] = nRange(rnd, 0.76 * d, 0.12)    // overheated RSI > 82 / < 18!

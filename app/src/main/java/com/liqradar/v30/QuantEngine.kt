@@ -23,7 +23,8 @@ data class TradeSignal(
     val features: DoubleArray,
     val exchangesOnline: Int,
     val timestampMs: Long,
-    val isPrepareAlert: Boolean = false
+    val isPrepareAlert: Boolean = false,
+    val entryCandleOpen: Double = 0.0
 )
 
 data class FvgZone(
@@ -36,7 +37,11 @@ data class FvgZone(
 data class CandidateSetup(
     val strategy: StrategyType,
     val direction: String,
-    val baseScore: Int
+    val baseScore: Int,
+    val customSl: Double? = null,
+    val customTp1: Double? = null,
+    val customTp2: Double? = null,
+    val note: String = ""
 )
 
 object QuantEngine {
@@ -163,36 +168,109 @@ object QuantEngine {
     }
 
 
+    fun calcBtcCorrelation30(altKlines: List<Candle>, btcKlines: List<Candle>): Double {
+        if (altKlines.size < 20 || btcKlines.size < 20) return 0.70
+        val btcByTime = HashMap<Long, Double>(btcKlines.size)
+        for (i in 1 until btcKlines.size) {
+            val prev = btcKlines[i - 1].close
+            if (prev > 0.0) btcByTime[btcKlines[i].openTime] = (btcKlines[i].close - prev) / prev
+        }
+        val ra = ArrayList<Double>(30)
+        val rb = ArrayList<Double>(30)
+        val start = max(1, altKlines.size - 31)
+        for (i in start until altKlines.size) {
+            val prev = altKlines[i - 1].close
+            val bRet = btcByTime[altKlines[i].openTime] ?: continue
+            if (prev > 0.0) {
+                ra.add((altKlines[i].close - prev) / prev)
+                rb.add(bRet)
+            }
+        }
+        val n = ra.size
+        if (n < 12) return 0.70
+        val ma = ra.average(); val mb = rb.average()
+        var cov = 0.0; var va = 0.0; var vb = 0.0
+        for (i in 0 until n) {
+            val da = ra[i] - ma; val db = rb[i] - mb
+            cov += da * db; va += da * da; vb += db * db
+        }
+        val denom = kotlin.math.sqrt(va * vb)
+        return if (denom > 1e-12) (cov / denom).coerceIn(-1.0, 1.0) else 0.70
+    }
+
+    fun calcBtcShockPct(klines: List<Candle>): Double {
+        if (klines.size < 5) return 0.0
+        val last = klines.last()
+        val hi4 = klines.takeLast(4).maxOf { it.high }
+        val lo4 = klines.takeLast(4).minOf { it.low }
+        val drop = if (hi4 > 0.0) ((last.close - hi4) / hi4) * 100.0 else 0.0
+        val pump = if (lo4 > 0.0) ((last.close - lo4) / lo4) * 100.0 else 0.0
+        return if (abs(drop) >= abs(pump)) drop else pump
+    }
+
     fun checkSharpReversalExit(sig: TradeSignal, snap: MultiExchangeMTFSnapshot): String? {
-        val klines = if (sig.timeframe == "15m") snap.klines15m else snap.klines1h
-        if (klines.size < 25) return null
+        // Grace period: 2.5 хв (5m), 4 хв (15m), 12 хв (1h)
+        val minHoldMs = when (sig.timeframe) {
+            "5m" -> 150_000L
+            "15m" -> 4 * 60 * 1000L
+            else -> 12 * 60 * 1000L
+        }
+        val elapsedMs = System.currentTimeMillis() - sig.timestampMs
+        if (elapsedMs < minHoldMs) return null
+
+        val rawKlines = when (sig.timeframe) {
+            "5m" -> snap.klines5m
+            "15m" -> snap.klines15m
+            else -> snap.klines1h
+        }
+        if (rawKlines.size < 28) return null
+        // Аналізуємо ЗАКРИТУ свічку (dropLast(1)) для точного виходу без шуму тіків
+        val klines = rawKlines.dropLast(1)
         val curr = klines.last()
         val atr = calcAtr(klines, 14)
         if (atr <= 0.0) return null
         val closes = klines.map { it.close }
         val ema20 = calcEma(closes, 20)
-        val rsi = calcRsi(klines, 14)
-        val prevRsi = calcRsi(klines.dropLast(1), 14)
         val avgVol = klines.dropLast(1).takeLast(20).map { it.volume }.average()
         val volRatio = if (avgVol > 0.0) curr.volume / avgVol else 1.0
         val deltaRatio = if (curr.volume > 0.0) ((2.0 * curr.takerBuyVol - curr.volume) / curr.volume) else 0.0
         val body = abs(curr.close - curr.open)
-        val strongOppCandle = body >= atr * 1.15 && volRatio >= 1.35
+        val rDist = abs(sig.entryPrice - sig.stopLoss).coerceAtLeast(atr * 0.5)
+        val curMove = if (sig.direction == "LONG") (snap.consensusPrice - sig.entryPrice) else (sig.entryPrice - snap.consensusPrice)
+        val curR = curMove / rDist
+        val swLo5 = klines.dropLast(1).takeLast(5).minOf { it.low }
+        val swHi5 = klines.dropLast(1).takeLast(5).maxOf { it.high }
+
+        // Спеціальний вихід для «Боковик: Закол + 2 свічки» при зламі імпульсу викупу
+        if (sig.strategy == StrategyType.RANGE_2C_SWEEP && sig.entryCandleOpen > 0.0) {
+            val stallMs = when (sig.timeframe) { "5m" -> 20 * 60 * 1000L; "15m" -> 60 * 60 * 1000L; else -> 240 * 60 * 1000L }
+            val brokeBack = if (sig.direction == "LONG") (curr.close < curr.open && curr.close < sig.entryCandleOpen)
+                            else (curr.close > curr.open && curr.close > sig.entryCandleOpen)
+            if (brokeBack && curR < 0.80 && (elapsedMs >= stallMs || curR <= -0.30)) {
+                return "Злам імпульсу 2-ї свічки (закриття за open входу) — вихід до стопа"
+            }
+        }
 
         return if (sig.direction == "LONG") {
-            val sharpDump = curr.close < curr.open && strongOppCandle && curr.close < ema20 && deltaRatio < -0.18
-            val momFlip = (prevRsi - rsi >= 8.5 || rsi < 40.0) && curr.close < ema20 && deltaRatio < -0.10
+            val structBreak = curr.close < ema20 && curr.close < swLo5 && curr.close < curr.open
+            val flowAgainst = deltaRatio <= -0.22 && (snap.aggLsDelta <= -0.025 || volRatio >= 1.45)
+            val impulseDump = curr.close < curr.open && body >= atr * 1.45 && volRatio >= 1.60 && curr.close < ema20 && deltaRatio < -0.25
+            val profitProtect = curR >= 1.40 && curr.close < ema20 && deltaRatio <= -0.20 && snap.oiChgPct <= -0.40
             when {
-                sharpDump -> "Різкий ведмежий імпульс + пробій EMA20 (Vol ${"%.1f".format(volRatio)}x)"
-                momFlip -> "Різкий розворот RSI (${"%.0f".format(prevRsi)}→${"%.0f".format(rsi)}) під EMA20"
+                impulseDump -> "Імпульсний злив (${"%.1f".format(volRatio)}x Vol) + пробій EMA20"
+                structBreak && flowAgainst && curR <= -0.35 -> "Злам структури (нижче EMA20 і лоу 5 св.) + продажі по потоку"
+                profitProtect -> "Фіксація профіту (+${"%.1f".format(curR)}R): вихід капіталу (OI↓) + пробій EMA20"
                 else -> null
             }
         } else {
-            val sharpPump = curr.close > curr.open && strongOppCandle && curr.close > ema20 && deltaRatio > 0.18
-            val momFlip = (rsi - prevRsi >= 8.5 || rsi > 60.0) && curr.close > ema20 && deltaRatio > 0.10
+            val structBreak = curr.close > ema20 && curr.close > swHi5 && curr.close > curr.open
+            val flowAgainst = deltaRatio >= 0.22 && (snap.aggLsDelta >= 0.025 || volRatio >= 1.45)
+            val impulsePump = curr.close > curr.open && body >= atr * 1.45 && volRatio >= 1.60 && curr.close > ema20 && deltaRatio > 0.25
+            val profitProtect = curR >= 1.40 && curr.close > ema20 && deltaRatio >= 0.20 && snap.oiChgPct <= -0.40
             when {
-                sharpPump -> "Різкий бичачий імпульс + пробій EMA20 (Vol ${"%.1f".format(volRatio)}x)"
-                momFlip -> "Різкий розворот RSI (${"%.0f".format(prevRsi)}→${"%.0f".format(rsi)}) над EMA20"
+                impulsePump -> "Імпульсний викуп (${"%.1f".format(volRatio)}x Vol) + пробій EMA20"
+                structBreak && flowAgainst && curR <= -0.35 -> "Злам структури (вище EMA20 і хая 5 св.) + покупки по потоку"
+                profitProtect -> "Фіксація профіту (+${"%.1f".format(curR)}R): вихід капіталу (OI↓) + пробій EMA20"
                 else -> null
             }
         }
@@ -206,7 +284,8 @@ object QuantEngine {
         nn: NeuralNet,
         profiler: StrategyProfiler,
         stopHuntEnabled: Boolean,
-        btcBias: Double = 0.0
+        btcBias: Double = 0.0,
+        btcSnap: MultiExchangeMTFSnapshot? = null
     ): List<TradeSignal> {
         val signals = mutableListOf<TradeSignal>()
         val bias3m = calcTrendBias(snap.klines3m)
@@ -214,14 +293,21 @@ object QuantEngine {
         val bias4h = calcTrendBias(snap.klines4h)
         val bias1d = calcTrendBias(snap.klines1d)
 
-        // Торгівля ТІЛЬКИ на 15m та 1h; 3m — точний вхід; 4h та 1d — звірка без торгівлі
         val tfMap = listOf(
             Triple("1h", snap.klines1h, 0.5),
-            Triple("15m", snap.klines15m, 0.0)
+            Triple("15m", snap.klines15m, 0.0),
+            Triple("5m", snap.klines5m, -0.5)
         )
 
         for ((tf, klines, tfCode) in tfMap) {
-            val sig = analyzeTimeframe(snap, tf, tfCode, klines, bias3m, bias1h, bias4h, bias1d, intel, nn, profiler, stopHuntEnabled, btcBias)
+            val btcK = if (btcSnap != null) {
+                when (tf) {
+                    "5m" -> btcSnap.klines5m
+                    "15m" -> btcSnap.klines15m
+                    else -> btcSnap.klines1h
+                }
+            } else emptyList()
+            val sig = analyzeTimeframe(snap, tf, tfCode, klines, bias3m, bias1h, bias4h, bias1d, intel, nn, profiler, stopHuntEnabled, btcBias, btcK)
             if (sig != null) signals.add(sig)
         }
         return signals
@@ -240,10 +326,10 @@ object QuantEngine {
         nn: NeuralNet,
         profiler: StrategyProfiler,
         stopHuntEnabled: Boolean,
-        btcBias: Double = 0.0
+        btcBias: Double = 0.0,
+        btcKlines: List<Candle> = emptyList()
     ): TradeSignal? {
-        if (klines.size < 32) return null
-        // Аналізуємо останню ЗАКРИТУ свічку (dropLast(1)), бо поточна ще формується і має малий об'єм
+        if (klines.size < 35) return null
         val closedKlines = klines.dropLast(1)
         val curr = closedKlines.last()
         val atr = calcAtr(closedKlines, 14)
@@ -257,31 +343,40 @@ object QuantEngine {
 
         val candidates = detectCandidates(
             closedKlines.takeLast(31), atr, snap.orderbookImbalance,
-            snap.spotFuturesSpreadPct, htf1hBias, htf4hBias, stopHuntEnabled, snap.aggLsDelta
+            snap.spotFuturesSpreadPct, htf1hBias, htf4hBias, stopHuntEnabled, snap.aggLsDelta, snap.oiChgPct, tf
         )
         if (candidates.isEmpty()) return null
 
         val bestCandidate = candidates.maxByOrNull { cand ->
             val st = profiler.getStat(snap.symbol, tf, cand.strategy)
             val rankBonus = when (profiler.getStrategyRank(snap.symbol, tf, cand.strategy)) {
-                1 -> 15.0; 2 -> 6.0; else -> -8.0
+                1 -> 12.0; 2 -> 4.0; else -> -6.0
             }
-            cand.baseScore + rankBonus + (st.winRate - 50.0) * 0.4
+            cand.baseScore + rankBonus + (st.winRate - 50.0) * 0.35
         } ?: return null
 
         val rank = profiler.getStrategyRank(snap.symbol, tf, bestCandidate.strategy)
         val stratStat = profiler.getStat(snap.symbol, tf, bestCandidate.strategy)
-        // Не блокуємо сигнали по рангу
-
         val direction = bestCandidate.direction
-        val htfAlign = calcAlignment(direction, tf, htf1hBias, htf4hBias, htf1dBias)
-        // Всі блоки та залежності знято — ШІ оцінює кожен сигнал у % впевненості (🟢/🟡/🔴)
+        val dirSignVal = if (direction == "LONG") 1.0 else -1.0
 
+        // ЖОРСТКИЙ BTC-ЩИТ (Кореляція Пірсона 30 свічок — для всіх альткоїнів КРІМ HYPE)
+        val isBtc = snap.symbol == "BTCUSDT"
+        val isHype = snap.symbol == "HYPEUSDT"
+        val btcCorr = if (isBtc) 1.0 else if (isHype) 0.0 else calcBtcCorrelation30(closedKlines, btcKlines)
+        val btcTfBias = if (btcKlines.size >= 25) calcTrendBias(btcKlines) else btcBias
+        val btcShock = if (btcKlines.size >= 5) calcBtcShockPct(btcKlines) else 0.0
+        if (!isBtc && !isHype && btcCorr >= 0.55) {
+            if (direction == "LONG" && (btcTfBias <= -0.35 || btcBias <= -0.40 || btcShock <= -1.35)) return null
+            if (direction == "SHORT" && (btcTfBias >= 0.35 || btcBias >= 0.40 || btcShock >= 1.35)) return null
+        }
+
+        val htfAlign = calcAlignment(direction, tf, htf1hBias, htf4hBias, htf1dBias)
         val (liveBullFvg, liveBearFvg) = findNearestFvg(closedKlines.takeLast(31), atr)
         val liveFvgScore = if (direction == "LONG" && liveBullFvg != null && curr.low <= liveBullFvg.high * 1.003) 1.0
                            else if (direction == "SHORT" && liveBearFvg != null && curr.high >= liveBearFvg.low * 0.997) 1.0 else 0.0
-        val dirSignVal = if (direction == "LONG") 1.0 else -1.0
-        val btcAlignVal = if (snap.symbol == "BTCUSDT" || snap.symbol == "HYPEUSDT") 0.0 else (btcBias * dirSignVal).coerceIn(-1.0, 1.0)
+        val btcAlignVal = if (isBtc || isHype) 0.0 else (btcTfBias * dirSignVal * btcCorr).coerceIn(-1.0, 1.0)
+
         val features = buildFeatureVector(
             rsi, deltaRatio, volRatio, snap.orderbookImbalance,
             snap.spotFuturesSpreadPct, snap.fundingRate,
@@ -297,30 +392,35 @@ object QuantEngine {
         )
 
         val nnProb = nn.predict(features)
-        // Холодний старт: поки ШІ не навчився на >=30 угодах, не блокуємо реальні сигнали
-        // ШІ не блокує сигнали — показує впевненість у сповіщенні
+        // Анти-спам фільтр ШІ: відсікаємо слабкі/червоні FOMO-сигнали (<58%)
+        if (nn.pretrainCompleted && nnProb < 0.58) return null
 
         var finalScore = bestCandidate.baseScore
-        if (htfAlign > 0.35) finalScore += 8
-        if (rank == 1) finalScore += 6
-        if (snap.exchangesOnline >= 3) finalScore += 5
-        if (direction == "LONG" && snap.fundingRate < -0.0002) finalScore += 4
-        if (direction == "SHORT" && snap.fundingRate > 0.0003) finalScore += 4
-        if (direction == "LONG" && snap.aggLsDelta >= 0.035) finalScore += 7
-        if (direction == "SHORT" && snap.aggLsDelta <= -0.035) finalScore += 7
-        if (snap.symbol != "BTCUSDT" && snap.symbol != "HYPEUSDT") {
-            if (btcAlignVal > 0.25) finalScore += 6
-            else if (btcAlignVal < -0.35) finalScore -= 12
-        }
+        if (htfAlign > 0.30) finalScore += 7
+        if (rank == 1) finalScore += 5
+        if (snap.exchangesOnline >= 3) finalScore += 4
+        if (snap.oiChgPct >= 0.25) finalScore += 5
+        if (direction == "LONG" && snap.aggLsDelta >= 0.04) finalScore += 6
+        if (direction == "SHORT" && snap.aggLsDelta <= -0.04) finalScore += 6
+        if (!isBtc && !isHype && btcCorr >= 0.55 && btcAlignVal > 0.20) finalScore += 5
 
         val entry = snap.consensusPrice
-        val slDist = atr * 1.40
-        val sl = if (direction == "LONG") entry - slDist else entry + slDist
-        val tp1 = if (direction == "LONG") entry + slDist * 2.50 else entry - slDist * 2.50
-        val tp2 = if (direction == "LONG") entry + slDist * 3.0 else entry - slDist * 3.0
+        val minSlPct = if (tf == "5m") 0.0035 else if (tf == "15m") 0.0065 else 0.010
+        val maxSlPct = if (tf == "5m") 0.025 else 0.045
+        val defaultSlDist = (atr * 1.65).coerceIn(entry * minSlPct, entry * maxSlPct)
+        val sl = bestCandidate.customSl?.let { cSl ->
+            val d = abs(entry - cSl).coerceIn(entry * minSlPct, entry * maxSlPct)
+            if (direction == "LONG") entry - d else entry + d
+        } ?: (if (direction == "LONG") entry - defaultSlDist else entry + defaultSlDist)
+        val slDist = abs(entry - sl).coerceAtLeast(entry * minSlPct)
+        val tp1 = bestCandidate.customTp1 ?: (if (direction == "LONG") entry + slDist * 2.40 else entry - slDist * 2.40)
+        val tp2 = bestCandidate.customTp2 ?: (if (direction == "LONG") entry + slDist * 3.20 else entry - slDist * 3.20)
 
         val b1hStr = if (htf1hBias > 0.15) "1H:BULL" else if (htf1hBias < -0.15) "1H:BEAR" else "1H:FLAT"
-        val htfLabel = if (tf == "15m") "Фільтр $b1hStr" else "1H Незалежний"
+        val btcTag = if (isBtc) "BTC Лідер" else if (isHype) "HYPE незал." else "BTC r=${"%.2f".format(btcCorr)}✓"
+        val notePart = if (bestCandidate.note.isNotBlank()) " • ${bestCandidate.note}" else ""
+        val confTag = "Vol ${"%.1f".format(volRatio)}x • Δ=${"%+.0f".format(deltaRatio * 100)}%${if (snap.oiChgPct >= 0.15) " • OI+${"%.1f".format(snap.oiChgPct)}%" else ""}"
+        val htfLabel = "$b1hStr • $btcTag$notePart • $confTag"
 
         return TradeSignal(
             symbol = snap.symbol,
@@ -337,7 +437,8 @@ object QuantEngine {
             stratHistWinRate = stratStat.winRate,
             features = features,
             exchangesOnline = snap.exchangesOnline,
-            timestampMs = System.currentTimeMillis()
+            timestampMs = System.currentTimeMillis(),
+            entryCandleOpen = curr.open
         )
     }
 
@@ -381,73 +482,151 @@ object QuantEngine {
         htf1hBias: Double,
         htf4hBias: Double,
         stopHuntEnabled: Boolean,
-        aggLsDelta: Double = 0.0
+        aggLsDelta: Double = 0.0,
+        oiChgPct: Double = 0.0,
+        tf: String = "15m"
     ): List<CandidateSetup> {
         val list = mutableListOf<CandidateSetup>()
+        if (window.size < 25) return list
         val curr = window.last()
         val prev = window[window.size - 2]
+        val prev2 = window[window.size - 3]
         val avgVol = window.dropLast(1).takeLast(20).map { it.volume }.average()
         val volRatio = if (avgVol > 0.0) curr.volume / avgVol else 1.0
         val deltaRatio = if (curr.volume > 0.0) ((2.0 * curr.takerBuyVol - curr.volume) / curr.volume) else 0.0
         val rsi = calcRsi(window, 14)
-        val ema20 = calcEma(window.map { it.close }, 20)
-        val ema50 = calcEma(window.map { it.close }, 50)
+        val closes = window.map { it.close }
+        val ema20 = calcEma(closes, 20)
+        val ema50 = calcEma(closes, 50)
+
+        // Kaufman Efficiency Ratio (ER): відсікаємо мертву пилу (ER < 0.20)
+        var pathSum = 0.0
+        for (k in window.size - 14 until window.size) pathSum += abs(window[k].close - window[k - 1].close)
+        val er14 = if (pathSum > 1e-9) abs(curr.close - window[window.size - 15].close) / pathSum else 0.0
 
         val rng = max(1e-9, curr.high - curr.low)
+        val bodyPct = abs(curr.close - curr.open) / rng
         val upperWick = (curr.high - max(curr.open, curr.close)) / rng
         val lowerWick = (min(curr.open, curr.close) - curr.low) / rng
+
+        // АНТИ-FOMO фільтр: заборона входу після 3+ сильних свічок підряд або відриву >2.2×ATR від EMA20
+        val distEma20Atr = abs(curr.close - ema20) / atr
+        val fomoLong = rsi > 71.0 || (curr.close > ema20 && distEma20Atr > 2.2) || (curr.close > curr.open && prev.close > prev.open && prev2.close > prev2.open && distEma20Atr > 1.6)
+        val fomoShort = rsi < 29.0 || (curr.close < ema20 && distEma20Atr > 2.2) || (curr.close < curr.open && prev.close < prev.open && prev2.close < prev2.open && distEma20Atr > 1.6)
 
         val boxLow = window.dropLast(1).takeLast(18).minOf { it.low }
         val boxHigh = window.dropLast(1).takeLast(18).maxOf { it.high }
         val boxWidthAtr = if (atr > 0.0) (boxHigh - boxLow) / atr else 4.0
-        val validBox = boxWidthAtr in 1.6..6.5
+        val validBox = boxWidthAtr in 1.8..6.2
 
-        // 1. СТРАТЕГІЯ «ЗАСАДЖЕНІ» (Trapped Traders / Liquidity Sweep + Викуп)
+        // 1. СТРАТЕГІЯ «ЗАСАДЖЕНІ» (Реальний Sweep ліквідності: довга тінь + сплеск об'єму >=1.35x + викуп по дельті/стакану)
         if (stopHuntEnabled) {
             val sweepLow = window.dropLast(1).takeLast(15).minOf { it.low }
             val sweepHigh = window.dropLast(1).takeLast(15).maxOf { it.high }
-            if (curr.low < sweepLow && curr.close > sweepLow && lowerWick >= 0.30 && volRatio >= 1.05 && deltaRatio > 0.0 && rsi < 55.0) {
-                list.add(CandidateSetup(StrategyType.TRAPPED_SWEEP, "LONG", 86))
+            val liqSpike = volRatio >= 1.35
+            val confirmLong = (deltaRatio >= 0.16 && (aggLsDelta >= 0.025 || obImbalance >= 0.12)) || (volRatio >= 1.75 && deltaRatio >= 0.12)
+            val confirmShort = (deltaRatio <= -0.16 && (aggLsDelta <= -0.025 || obImbalance <= -0.12)) || (volRatio >= 1.75 && deltaRatio <= -0.12)
+
+            if (!fomoLong && curr.low < sweepLow && curr.close > sweepLow && lowerWick >= 0.38 && liqSpike && confirmLong && rsi in 26.0..52.0) {
+                list.add(CandidateSetup(StrategyType.TRAPPED_SWEEP, "LONG", 87))
             }
-            if (curr.high > sweepHigh && curr.close < sweepHigh && upperWick >= 0.30 && volRatio >= 1.05 && deltaRatio < 0.0 && rsi > 45.0) {
-                list.add(CandidateSetup(StrategyType.TRAPPED_SWEEP, "SHORT", 86))
+            if (!fomoShort && curr.high > sweepHigh && curr.close < sweepHigh && upperWick >= 0.38 && liqSpike && confirmShort && rsi in 48.0..74.0) {
+                list.add(CandidateSetup(StrategyType.TRAPPED_SWEEP, "SHORT", 87))
             }
         }
 
-        // 2. СТРАТЕГІЯ «БОКОВИК: ПРОБІЙ / UPTHRUST» (Range Break + False Breakout Reversal)
-        if (validBox) {
-            // Справжній вихід із боковика вгору / вниз
-            if (curr.close > boxHigh && prev.close <= boxHigh * 1.003 && curr.close > curr.open && upperWick < 0.28 && volRatio >= 1.10 && deltaRatio > 0.02 && curr.close > ema20 && curr.close > ema50 && rsi in 50.0..70.0) {
-                list.add(CandidateSetup(StrategyType.RANGE_BREAK_TRAP, "LONG", 84))
+        // 2. СТРАТЕГІЯ «ПРОБІЙ БОКОВИКА» (Тільки чистий вихід на об'ємі >=1.45x + ER>=0.22 + підтвердження L/S/OI, без Upthrust-спаму!)
+        if (validBox && er14 >= 0.22) {
+            val breakConfirmLong = (volRatio >= 1.45 && deltaRatio >= 0.18) && (aggLsDelta >= 0.03 || oiChgPct >= 0.20 || obImbalance >= 0.15)
+            val breakConfirmShort = (volRatio >= 1.45 && deltaRatio <= -0.18) && (aggLsDelta <= -0.03 || oiChgPct >= 0.20 || obImbalance <= -0.15)
+            if (!fomoLong && curr.close > boxHigh && prev.close <= boxHigh && curr.close > curr.open && bodyPct >= 0.55 && upperWick < 0.24 && breakConfirmLong && curr.close > ema20 && curr.close > ema50 && rsi in 52.0..69.0) {
+                list.add(CandidateSetup(StrategyType.RANGE_BREAK_TRAP, "LONG", 86))
             }
-            if (curr.close < boxLow && prev.close >= boxLow * 0.997 && curr.close < curr.open && lowerWick < 0.28 && volRatio >= 1.10 && deltaRatio < -0.02 && curr.close < ema20 && curr.close < ema50 && rsi in 30.0..50.0) {
-                list.add(CandidateSetup(StrategyType.RANGE_BREAK_TRAP, "SHORT", 84))
-            }
-            // Хибний пробій вгору (Upthrust) -> SHORT / вниз (Spring) -> LONG
-            if (curr.high > boxHigh && curr.close < boxHigh && curr.close < curr.open && upperWick >= 0.32 && volRatio >= 1.05 && rsi > 50.0) {
-                list.add(CandidateSetup(StrategyType.RANGE_BREAK_TRAP, "SHORT", 85))
-            }
-            if (curr.low < boxLow && curr.close > boxLow && curr.close > curr.open && lowerWick >= 0.32 && volRatio >= 1.05 && rsi < 50.0) {
-                list.add(CandidateSetup(StrategyType.RANGE_BREAK_TRAP, "LONG", 85))
+            if (!fomoShort && curr.close < boxLow && prev.close >= boxLow && curr.close < curr.open && bodyPct >= 0.55 && lowerWick < 0.24 && breakConfirmShort && curr.close < ema20 && curr.close < ema50 && rsi in 31.0..48.0) {
+                list.add(CandidateSetup(StrategyType.RANGE_BREAK_TRAP, "SHORT", 86))
             }
         }
 
+        // 3. СТРАТЕГІЯ «FVG 50% EQ + ПОТІК» (Тільки при тесті EQ + реальному об'ємі >=1.30x + одночасному L/S і CVD!)
         val (bullFvg, bearFvg) = findNearestFvg(window, atr)
-        val lsPullLong = aggLsDelta >= 0.035 || (deltaRatio > 0.14 && obImbalance > 0.10)
-        val lsPullShort = aggLsDelta <= -0.035 || (deltaRatio < -0.14 && obImbalance < -0.10)
-
-        // 3. СТРАТЕГІЯ «FVG + СТАКАН + L/S ІМПУЛЬС» (Вхід у зоні FVG при різкому перекосі L/S)
-        if (bullFvg != null && curr.low <= bullFvg.high * 1.002 && curr.close >= bullFvg.low && lsPullLong) {
+        val fvgLongConfirm = volRatio >= 1.30 && deltaRatio >= 0.18 && (aggLsDelta >= 0.035 || obImbalance >= 0.18) && curr.close > curr.open && bodyPct >= 0.40
+        val fvgShortConfirm = volRatio >= 1.30 && deltaRatio <= -0.18 && (aggLsDelta <= -0.035 || obImbalance <= -0.18) && curr.close < curr.open && bodyPct >= 0.40
+        if (!fomoLong && bullFvg != null && curr.low <= bullFvg.eq * 1.001 && curr.close >= bullFvg.lo && fvgLongConfirm) {
             list.add(CandidateSetup(StrategyType.FVG_IMBALANCE, "LONG", 88))
         }
-        if (bearFvg != null && curr.high >= bearFvg.low * 0.998 && curr.close <= bearFvg.high && lsPullShort) {
+        if (!fomoShort && bearFvg != null && curr.high >= bearFvg.eq * 0.999 && curr.close <= bearFvg.hi && fvgShortConfirm) {
             list.add(CandidateSetup(StrategyType.FVG_IMBALANCE, "SHORT", 88))
+        }
+
+        // 4. СТРАТЕГІЯ «БОКОВИК: ЗАКОЛ + 2 СВІЧКИ» (Хибний пробій межі боковика -> 1-ша + 2-га свічка підтвердження -> стоп за тінню!)
+        if (window.size >= 22) {
+            val preBox = window.dropLast(3).takeLast(18)
+            val rLow = preBox.minOf { it.low }
+            val rHigh = preBox.maxOf { it.high }
+            val rWidth = rHigh - rLow
+            val rWidthAtr = if (atr > 0.0) rWidth / atr else 0.0
+            if (rWidthAtr in 1.6..6.8 && rWidth > 0.0) {
+                val c0 = prev2
+                val c1 = prev
+                val c2 = curr
+                val sweepVolMax = max(c0.volume, c1.volume)
+                val sweepVolRatio = if (avgVol > 0.0) sweepVolMax / avgVol else 1.0
+                val hasSweepVol = sweepVolRatio >= 1.25
+
+                // LONG: Закол під rLow -> 1-ша зелена повернула в боковик -> 2-га зелена вище 1-ї -> вхід у нижній половині боковика
+                val sweepBelow = min(c0.low, c1.low) < rLow
+                val c1GreenReclaim = c1.close > c1.open && c1.close > rLow
+                val c2GreenConfirm = c2.close > c2.open && c2.close > c1.close && c2.close > rLow
+                val posInBoxLong = (c2.close - rLow) / rWidth
+                if (!fomoLong && sweepBelow && c1GreenReclaim && c2GreenConfirm && hasSweepVol && posInBoxLong <= 0.56) {
+                    val wickLow = min(c0.low, min(c1.low, c2.low))
+                    val cSl = wickLow - atr * 0.15
+                    val slDist = (c2.close - cSl).coerceAtLeast(atr * 0.45)
+                    val cTp1 = max(c2.close + slDist * 1.50, rLow + rWidth * 0.55)
+                    val cTp2 = max(c2.close + slDist * 2.00, rHigh - atr * 0.35)
+                    val rrToWall = (cTp2 - c2.close) / slDist
+                    if (rrToWall >= 1.65) {
+                        list.add(CandidateSetup(
+                            StrategyType.RANGE_2C_SWEEP, "LONG", 89,
+                            customSl = cSl, customTp1 = cTp1, customTp2 = cTp2,
+                            note = "Закол ${"%.2f".format(wickLow)} + 2 зел.св. (R:R ${"%.1f".format(rrToWall)})"
+                        ))
+                    }
+                }
+
+                // SHORT: Дзеркально — закол над rHigh -> 1-ша червона повернула в боковик -> 2-га червона нижче 1-ї -> верхня половина
+                val sweepAbove = max(c0.high, c1.high) > rHigh
+                val c1RedReclaim = c1.close < c1.open && c1.close < rHigh
+                val c2RedConfirm = c2.close < c2.open && c2.close < c1.close && c2.close < rHigh
+                val posInBoxShort = (rHigh - c2.close) / rWidth
+                if (!fomoShort && sweepAbove && c1RedReclaim && c2RedConfirm && hasSweepVol && posInBoxShort <= 0.56) {
+                    val wickHigh = max(c0.high, max(c1.high, c2.high))
+                    val cSl = wickHigh + atr * 0.15
+                    val slDist = (cSl - c2.close).coerceAtLeast(atr * 0.45)
+                    val cTp1 = min(c2.close - slDist * 1.50, rHigh - rWidth * 0.55)
+                    val cTp2 = min(c2.close - slDist * 2.00, rLow + atr * 0.35)
+                    val rrToWall = (c2.close - cTp2) / slDist
+                    if (rrToWall >= 1.65) {
+                        list.add(CandidateSetup(
+                            StrategyType.RANGE_2C_SWEEP, "SHORT", 89,
+                            customSl = cSl, customTp1 = cTp1, customTp2 = cTp2,
+                            note = "Закол ${"%.2f".format(wickHigh)} + 2 черв.св. (R:R ${"%.1f".format(rrToWall)})"
+                        ))
+                    }
+                }
+            }
+        }
+
+        // На 5m фільтруємо шум: залишаємо тільки точні стратегії боковика/заколів (Закол+2св та Засаджені)
+        if (tf == "5m") {
+            return list.filter { it.strategy == StrategyType.RANGE_2C_SWEEP || it.strategy == StrategyType.TRAPPED_SWEEP }
         }
 
         return list
     }
 
     fun checkFvgPrepareAlert(snap: MultiExchangeMTFSnapshot, tf: String): TradeSignal? {
+        if (tf == "5m") return null
         val klines = if (tf == "15m") snap.klines15m else snap.klines1h
         if (klines.size < 32) return null
         val atr = calcAtr(klines, 14)

@@ -40,7 +40,10 @@ class PrefsStore(context: Context) {
         set(v) = prefs.edit().putBoolean("stop_hunt", v).apply()
 
     var updateRepo: String
-        get() = prefs.getString("update_repo", "") ?: ""
+        get() {
+            val v = prefs.getString("update_repo", "") ?: ""
+            return if (v.isBlank()) "vysochak1-collab/Azymut" else v
+        }
         set(v) = prefs.edit().putString("update_repo", v.trim()).apply()
 
     var lastStatusJson: String

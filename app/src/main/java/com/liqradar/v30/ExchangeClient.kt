@@ -29,10 +29,12 @@ data class MultiExchangeMTFSnapshot(
     val spotFuturesSpreadPct: Double,
     val fundingRate: Double,
     val openInterest: Double,
+    val oiChgPct: Double = 0.0,
     val orderbookImbalance: Double,
     val aggLsRatio: Double = 1.0,
     val aggLsDelta: Double = 0.0,
     val klines3m: List<Candle>,
+    val klines5m: List<Candle>,
     val klines15m: List<Candle>,
     val klines1h: List<Candle>,
     val klines4h: List<Candle>,
@@ -53,14 +55,16 @@ private data class CachedKlines(val data: List<Candle>, val ts: Long)
 object ExchangeClient {
 
     val WATCHLIST = listOf("BTCUSDT", "ETHUSDT", "SOLUSDT", "HYPEUSDT", "XRPUSDT")
-    val TIMEFRAMES = listOf("15m", "1h") // 15m & 1h для торгівлі; 3m вхід; 4h & 1d тільки звірка
+    val TIMEFRAMES = listOf("5m", "15m", "1h") // 5m, 15m, 1h для торгівлі; 3m вхід; 4h & 1d тільки звірка
 
     private val klineCache = ConcurrentHashMap<String, CachedKlines>()
+    private val prevOiMap = ConcurrentHashMap<String, Pair<Double, Long>>()
 
     suspend fun fetchMTFSnapshotParallel(symbol: String): MultiExchangeMTFSnapshot? = coroutineScope {
         val now = System.currentTimeMillis()
 
         val k3mDef = async(Dispatchers.IO) { getKlinesCached(symbol, "3m", 45, 8_000L, now) }
+        val k5mDef = async(Dispatchers.IO) { getKlinesCached(symbol, "5m", 65, 10_000L, now) }
         val k15Def = async(Dispatchers.IO) { getKlinesCached(symbol, "15m", 65, 18_000L, now) }
         val k1hDef = async(Dispatchers.IO) { getKlinesCached(symbol, "1h", 65, 60_000L, now) }
         val k4hDef = async(Dispatchers.IO) { getKlinesCached(symbol, "4h", 65, 180_000L, now) }
@@ -78,6 +82,7 @@ object ExchangeClient {
         val lsDef = async(Dispatchers.IO) { fetchAggregatedLsRatio(symbol) }
 
         val k3m = k3mDef.await()
+        val k5m = k5mDef.await()
         val k15 = k15Def.await()
         val k1h = k1hDef.await()
         val k4h = k4hDef.await()
@@ -106,11 +111,22 @@ object ExchangeClient {
             maxDivergencePct = maxDiv,
             spotFuturesSpreadPct = spotSpread,
             fundingRate = fundDef.await(),
-            openInterest = oiDef.await(),
+            openInterest = oiDef.await().also { curOi ->
+                val prev = prevOiMap[symbol]
+                if (curOi > 0.0 && (prev == null || now - prev.second > 25 * 60 * 1000L)) {
+                    prevOiMap[symbol] = Pair(curOi, now)
+                }
+            },
+            oiChgPct = run {
+                val curOi = oiDef.await()
+                val baseOi = prevOiMap[symbol]?.first ?: curOi
+                if (baseOi > 0.0 && curOi > 0.0) ((curOi - baseOi) / baseOi) * 100.0 else 0.0
+            },
             orderbookImbalance = obDef.await(),
             aggLsRatio = lsDef.await().first,
             aggLsDelta = lsDef.await().second,
             klines3m = k3m,
+            klines5m = k5m,
             klines15m = k15,
             klines1h = k1h,
             klines4h = k4h,

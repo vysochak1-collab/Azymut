@@ -18,11 +18,11 @@ object AppUpdater {
     fun getInstalledVersion(context: Context): Pair<String, Long> {
         return try {
             val pInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-            val vName = pInfo.versionName ?: "1.20"
+            val vName = pInfo.versionName ?: "1.23"
             val vCode = PackageInfoCompat.getLongVersionCode(pInfo)
             Pair(vName, vCode)
         } catch (_: Exception) {
-            Pair("1.20", 21L)
+            Pair("1.23", 24L)
         }
     }
 
@@ -50,7 +50,7 @@ object AppUpdater {
             put("currentVersion", curName)
             put("currentCode", curCode)
         }
-        val repo = normalizeRepo(repoRaw)
+        val repo = normalizeRepo(if (repoRaw.isBlank()) "vysochak1-collab/Azymut" else repoRaw)
         if (repo.isBlank()) {
             out.put("error", "Вкажіть ваш GitHub-репозиторій (наприклад: username/azymut)")
             return out
@@ -58,9 +58,20 @@ object AppUpdater {
         out.put("repo", repo)
 
         return try {
-            val relTxt = httpGetText("https://api.github.com/repos/$repo/releases/latest")
-                ?: return out.apply { put("error", "Релізів ще немає або невірна адреса $repo (перевірте, що репозиторій публічний і Actions вже зібрав реліз)") }
-            val rel = JSONObject(relTxt)
+            var rel: JSONObject? = null
+            val latestTxt = httpGetText("https://api.github.com/repos/$repo/releases/latest")
+            if (!latestTxt.isNullOrBlank()) {
+                rel = JSONObject(latestTxt)
+            } else {
+                val listTxt = httpGetText("https://api.github.com/repos/$repo/releases?per_page=1")
+                if (!listTxt.isNullOrBlank()) {
+                    val arr = org.json.JSONArray(listTxt)
+                    if (arr.length() > 0) rel = arr.getJSONObject(0)
+                }
+            }
+            if (rel == null) {
+                return out.apply { put("error", "Релізів ще немає або невірна адреса $repo (перевірте, що репозиторій публічний і в Actions горить зелена галочка)") }
+            }
             val tagName = rel.optString("tag_name", "").removePrefix("v").removePrefix("V")
             val releaseNotes = rel.optString("body", "")
             val assets = rel.optJSONArray("assets")
@@ -198,7 +209,8 @@ object AppUpdater {
             conn.instanceFollowRedirects = false
             conn.connectTimeout = 10000
             conn.readTimeout = 20000
-            conn.setRequestProperty("User-Agent", "AzymutUpdater/1.20")
+            conn.setRequestProperty("User-Agent", "AzymutUpdater/1.23")
+            if (urlStr.contains("api.github.com")) conn.setRequestProperty("Accept", "application/vnd.github+json")
             val code = conn.responseCode
             if (code in 301..308) {
                 val loc = conn.getHeaderField("Location")

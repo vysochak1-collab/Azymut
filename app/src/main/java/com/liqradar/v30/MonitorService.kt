@@ -75,7 +75,7 @@ class MonitorService : Service() {
             setReferenceCounted(false)
             acquire()
         }
-        startForeground(1, buildNotification("Azymut 1.21 Полігон ШІ", "Активний моніторинг 5 монет (15m / 1h)"))
+        startForeground(1, buildNotification("Azymut 1.23 • Закол + 2 свічки", "Активний моніторинг 5 монет (5m / 15m / 1h)"))
         if (!reloadReceiverRegistered) {
             try {
                 val aiFilter = IntentFilter().apply {
@@ -186,7 +186,7 @@ class MonitorService : Service() {
                             if (prep != null) {
                                 val pKey = "PREP|${prep.symbol}|$tf|${prep.direction}"
                                 val lastP = lastAlertTime[pKey] ?: 0L
-                                if (System.currentTimeMillis() - lastP > 25 * 60 * 1000L) {
+                                if (System.currentTimeMillis() - lastP > 90 * 60 * 1000L) {
                                     lastAlertTime[pKey] = System.currentTimeMillis()
                                     recordSignalForUi(prep, 68, "yellow")
                                     notifySignal("⏳ ПІДГОТОВКА FVG: ${prep.symbol} [$tf] ${prep.direction}", prep.htfSummary)
@@ -199,11 +199,12 @@ class MonitorService : Service() {
                         }
 
                         // Етап 2: Пошук підтверджених сигналів на ВХІД (15m, 1h)
-                        val newSignals = QuantEngine.analyzeMultiTimeframe(snap, intel, nn, profiler, prefs.stopHuntEnabled, btcBias)
+                        val newSignals = QuantEngine.analyzeMultiTimeframe(snap, intel, nn, profiler, prefs.stopHuntEnabled, btcBias, btcSnap)
                         for (sig in newSignals) {
                             val sigKey = "${sig.symbol}|${sig.timeframe}|${sig.strategy.name}"
                             val lastTime = lastAlertTime[sigKey] ?: 0L
-                            val cooldownMs = if (sig.timeframe == "15m") 10 * 60 * 1000L else 30 * 60 * 1000L
+                            val cooldownMs = when (sig.timeframe) { "5m" -> 15 * 60 * 1000L; "15m" -> 30 * 60 * 1000L; else -> 75 * 60 * 1000L }
+                            if (activeSignals.containsKey("${sig.symbol}|${sig.timeframe}")) continue
                             if (System.currentTimeMillis() - lastTime > cooldownMs) {
                                 activeSignals["${sig.symbol}|${sig.timeframe}"] = sig
                                 lastAlertTime[sigKey] = System.currentTimeMillis()
@@ -222,14 +223,15 @@ class MonitorService : Service() {
                                 val msg = "$colorDot <b>${sig.symbol} [${sig.timeframe}] ${sig.direction} — ${confPct}%</b>\n" +
                                         "Стратегія: ${sig.strategy.displayName}\n" +
                                         "Вхід: ${"%.4f".format(sig.entryPrice)} (${sig.exchangesOnline}/4 біржі)\n" +
-                                        "SL: ${"%.4f".format(sig.stopLoss)} | TP: ${"%.4f".format(sig.takeProfit1)}\n" +
+                                        "SL: ${"%.4f".format(sig.stopLoss)} | TP1: ${"%.4f".format(sig.takeProfit1)} | TP2: ${"%.4f".format(sig.takeProfit2)}\n" +
                                         "ШІ Оцінка: $colorDot <b>${confPct}%</b> | Score: ${sig.quantScore}"
                                 notifySignal("$colorDot ${sig.symbol} [${sig.timeframe}] ${sig.direction} (${confPct}%)", sig.strategy.displayName)
                                 ExchangeClient.sendTelegram(prefs.tgToken, prefs.tgChatId, msg)
                             }
                         }
 
-                        val activeDir = activeSignals["$symbol|15m"]?.direction
+                        val activeDir = activeSignals["$symbol|5m"]?.direction
+                            ?: activeSignals["$symbol|15m"]?.direction
                             ?: activeSignals["$symbol|1h"]?.direction
                             ?: "SCAN"
 
@@ -281,11 +283,13 @@ class MonitorService : Service() {
             val stratKey = when (sig.strategy) {
                 StrategyType.TRAPPED_SWEEP -> "liq_sweep"
                 StrategyType.FVG_IMBALANCE -> "fvg_imbalance"
+                StrategyType.RANGE_2C_SWEEP -> "range_2c_sweep"
                 else -> "range_break_trap"
             }
             val stratShort = when (sig.strategy) {
                 StrategyType.TRAPPED_SWEEP -> "Засаджені+FVG"
                 StrategyType.FVG_IMBALANCE -> "FVG+L/S"
+                StrategyType.RANGE_2C_SWEEP -> "Закол+2св"
                 else -> "Break-ER"
             }
             val timeStr = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date(sig.timestampMs))
@@ -337,11 +341,13 @@ class MonitorService : Service() {
             val stratKey = when (openSig.strategy) {
                 StrategyType.TRAPPED_SWEEP -> "liq_sweep"
                 StrategyType.FVG_IMBALANCE -> "fvg_imbalance"
+                StrategyType.RANGE_2C_SWEEP -> "range_2c_sweep"
                 else -> "range_break_trap"
             }
             val stratShort = when (openSig.strategy) {
                 StrategyType.TRAPPED_SWEEP -> "Засаджені+FVG"
                 StrategyType.FVG_IMBALANCE -> "FVG+L/S"
+                StrategyType.RANGE_2C_SWEEP -> "Закол+2св"
                 else -> "Break-ER"
             }
             val now = System.currentTimeMillis()

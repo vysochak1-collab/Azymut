@@ -6,7 +6,8 @@ import java.util.concurrent.ConcurrentHashMap
 enum class StrategyType(val displayName: String) {
     RANGE_BREAK_TRAP("Боковик: Пробій + L/S Вхід"),
     TRAPPED_SWEEP("Засаджені + FVG (Sweep + Імбаланс)"),
-    FVG_IMBALANCE("FVG + Стакан (2-етапний L/S)")
+    FVG_IMBALANCE("FVG + Стакан (2-етапний L/S)"),
+    RANGE_2C_SWEEP("Боковик: Закол + 2 свічки")
 }
 
 data class StratStat(

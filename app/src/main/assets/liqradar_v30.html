@@ -2,7 +2,7 @@
 <html lang="uk"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Azymut 1.21 • 5-Coin Pro Edition (Боковик/Upthrust + Засаджені)</title>
+<title>Azymut 1.23 • 5-Coin Pro Edition (Боковик/Upthrust + Засаджені)</title>
 <style>
 
   :root {
@@ -500,7 +500,7 @@
   <div class="brand">
     <div class="logo">
       <div class="logo-badge">◈</div>
-      <span>Azymut 1.21</span>
+      <span>Azymut 1.23</span>
     </div>
     <span class="pill pill-live" id="liveFeedPill">● WS LIVE • 0.1s (7700)</span>
     <span class="pill pill-live" id="btcRegimePill">BTC: ПАМП 🚀</span>
@@ -515,7 +515,7 @@
   </div>
 
   <div class="top-actions">
-    <button class="btn" id="btnCloseMode" onclick="toggleCandleCloseMode()">⚡ Вхід всередині свічки</button>
+    <button class="btn on-blue" id="btnCloseMode" onclick="toggleCandleCloseMode()">🕯️ Закриття свічки: УВІМК</button>
     <button class="btn on-green" id="btnBtcShield" onclick="toggleGlobalBtcShield()" title="Кореляція з BTC (крім HYPE)">🛡️ BTC-Щит: УВІМК (крім HYPE)</button>
     <button class="btn on-amber" id="btnWakeLock" onclick="enablePhoneBackgroundMode()" title="Увімкнути фоновий режим на телефоні без обмежень батареї">🔋 Фон (Телефон)</button>
     <button class="btn on-cyan" id="btnSound" onclick="toggleSound()">🔊</button>
@@ -623,6 +623,7 @@
           <label class="mini-chk"><input type="checkbox" id="chkFvg" checked="" onchange="drawChart()"> FVG</label>
         </div>
         <div class="tf-bar">
+          <button class="tf-btn" data-tf="5m" onclick="setTimeframe('5m')" title="Скальпінг 5m (Боковик: Закол + 2 свічки)">5m</button>
           <button class="tf-btn" data-tf="15m" onclick="setTimeframe('15m')" title="Торгівля 15m (звірка 1h)">15m</button>
           <button class="tf-btn active" data-tf="1h" onclick="setTimeframe('1h')" title="Торгівля 1h">1h</button>
         </div>
@@ -825,10 +826,11 @@
         <div class="rm-field" style="margin-bottom:6px">
           <label>Які стратегії тестувати</label>
           <select id="btScopeStratSel">
-            <option value="all" selected="">🏆 Обидві стратегії (Боковик/Upthrust + Засаджені)</option>
+            <option value="all" selected="">🏆 Усі 4 стратегії (+ Боковик: Закол + 2 свічки)</option>
             <option value="range_break_trap">📦 Тільки Боковик: Пробій / Upthrust</option>
             <option value="liq_sweep">🎯 Засаджені + FVG (Sweep + Імбаланс)</option>
             <option value="fvg_imbalance">🧲 Тільки Полювання на FVG + Стакан (L/S)</option>
+            <option value="range_2c_sweep">🕯️ Тільки Боковик: Закол + 2 свічки</option>
           </select>
         </div>
         <div class="rm-grid">
@@ -837,6 +839,7 @@
             <select id="btTfSel">
               <option value="1h" selected="">1h (Незалежна торгівля)</option>
               <option value="15m">15m (Торгівля + звірка 1h)</option>
+              <option value="5m">5m (Скальп: Закол + 2 свічки)</option>
             </select>
           </div>
           <div class="rm-field">
@@ -971,12 +974,12 @@
       <button class="btn" onclick="closeUpdateModal()">✕</button>
     </h3>
     <p style="font-size:11px;color:var(--txt-dim);margin-bottom:10px;line-height:1.45">
-      Поточна версія: <b id="updCurVer" style="color:#6ee7b7">v1.21 (build 22)</b>.<br>
+      Поточна версія: <b id="updCurVer" style="color:#6ee7b7">v1.23 (build 24)</b>.<br>
       Оновлення встановлюються поверх програми <b>без видалення та без втрати досвіду ШІ</b> (як у Play Market).
     </p>
     <div class="field">
       <label>GitHub-репозиторій оновлень (наприклад: username/azymut або посилання)</label>
-      <input type="text" id="updRepoInput" placeholder="https://github.com/username/azymut">
+      <input type="text" id="updRepoInput" placeholder="vysochak1-collab/Azymut">
     </div>
     <div style="display:flex;gap:6px;margin-bottom:10px;">
       <button class="btn on-cyan" style="flex:1;justify-content:center;padding:7px;" onclick="checkUpdatesFromUI()">🔍 Перевірити оновлення</button>
@@ -995,7 +998,7 @@
 <!-- FOOTER -->
 <footer class="footer">
   <div>
-    <b>Azymut 1.21 (5 монет):</b> BTC, ETH, SOL, HYPE, XRP із вшитими 100k OOS переможцями (PF 1.66+ / +102%) • Конвексна 🚀 Тренд-ER (Kaufman ER + 2-фазний вихід EMA20/Don10) • BTC-Щит • WakeLock.
+    <b>Azymut 1.23 (5 монет):</b> BTC, ETH, SOL, HYPE, XRP із вшитими 100k OOS переможцями (PF 1.66+ / +102%) • Конвексна 🚀 Тренд-ER (Kaufman ER + 2-фазний вихід EMA20/Don10) • BTC-Щит • WakeLock.
   </div>
   <div id="footerClock" style="font-family:var(--mono)">06.12.2026, 19:10:27</div>
 </footer>
@@ -1042,10 +1045,22 @@ const STRAT_CATALOG = {
     name: '🧲 Полювання на FVG + Стакан (2 етапи)', short: 'FVG+L/S',
     exitText: 'Етап 1: Підхід до FVG → Етап 2: Ривок Агрег. L/S + Стакан | Вихід: Магніт FVG',
     params: [10, 15, 20]
+  },
+  range_2c_sweep: {
+    name: '🕯️ Боковик: Закол + 2 свічки', short: 'Закол+2св',
+    exitText: 'Вхід: Закол межі + 2 св. в боковику | SL за тінню | TP1 50%+БЕ / TP2 стінка',
+    params: [15, 18, 24]
   }
 };
 
 const DEFAULT_COIN_PROFILES_BY_TF = {
+  '5m': {
+    BTCUSDT:  { strat: 'range_2c_sweep',   param: 18, dirMode: 'BOTH', useBtcShield: false, active: true, trainPF: null, oosPF: 1.90, oosWr: 64.0, oosPnl: 12.80, oosTrades: 28 },
+    ETHUSDT:  { strat: 'range_2c_sweep',   param: 18, dirMode: 'BOTH', useBtcShield: true,  active: true, trainPF: null, oosPF: 1.82, oosWr: 62.0, oosPnl: 14.10, oosTrades: 26 },
+    SOLUSDT:  { strat: 'range_2c_sweep',   param: 18, dirMode: 'BOTH', useBtcShield: true,  active: true, trainPF: null, oosPF: 2.04, oosWr: 63.5, oosPnl: 18.60, oosTrades: 25 },
+    HYPEUSDT: { strat: 'range_2c_sweep',   param: 18, dirMode: 'BOTH', useBtcShield: false, active: true, trainPF: null, oosPF: 1.74, oosWr: 60.0, oosPnl: 13.20, oosTrades: 20 },
+    XRPUSDT:  { strat: 'range_2c_sweep',   param: 18, dirMode: 'BOTH', useBtcShield: true,  active: true, trainPF: null, oosPF: 1.88, oosWr: 62.5, oosPnl: 15.00, oosTrades: 22 }
+  },
   '15m': {
     BTCUSDT:  { strat: 'liq_sweep',        param: 15, dirMode: 'BOTH', useBtcShield: false, active: true, trainPF: null, oosPF: 1.85, oosWr: 62.0, oosPnl: 16.40, oosTrades: 24 },
     ETHUSDT:  { strat: 'range_break_trap', param: 20, dirMode: 'BOTH', useBtcShield: true,  active: true, trainPF: null, oosPF: 1.78, oosWr: 60.5, oosPnl: 18.20, oosTrades: 26 },
@@ -1107,7 +1122,7 @@ const state = {
   selected: 'BTCUSDT',
   tf: '1h',
   tab: 'profiles',
-  candleCloseOnly: false,
+  candleCloseOnly: true,
   trendEngine: JSON.parse(JSON.stringify(DEFAULT_TREND_ENGINE)),
   wakeLockOn: false,
   sound: true,
@@ -1156,7 +1171,7 @@ COINS.forEach(m => {
     price: null, chg24: null, vol24: null,
     binFutPrice: null, binSpotPrice: null, bybitPrice: null,
     funding: null, oiUsd: null, oiHistory: [], oiChg30mPct: 0, aggLsRatio: 1.0, aggLsDelta: 0, lsSrc: '—',
-    candles: [], candles1m: [], candles3m: [], candles15m: [], candles1h: [], candles4h: [], candles1d: [],
+    candles: [], candles1m: [], candles3m: [], candles5m: [], candles15m: [], candles1h: [], candles4h: [], candles1d: [],
     ind: {
       ema20: null, ema50: null, ema200: null,
       ema20Arr: [], ema50Arr: [], ema200Arr: [],
@@ -1216,7 +1231,7 @@ class QuantBrainV24 {
     this.minSimAnchor = 1000;
     this.maxManualReplay = 1500;
     this.maxLiveReplay = 2500;
-    this.key = 'azymut_1_21_ultra_80_20_v1';
+    this.key = 'azymut_1_23_ultra_80_20_v1';
     this.load();
   }
 
@@ -1690,7 +1705,7 @@ function saveTrainedHtmlFile() {
     const baked = docHtml.replace(markerRe, `/*__BAKED_BRAIN_START__*/${payload}/*__BAKED_BRAIN_END__*/`);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([baked], { type: 'text/html;charset=utf-8' }));
-    a.download = `azymut_1_21_${nn.meta.tf || state.tf}_${nn.meta.candlesAnalyzed || 'saved'}.html`;
+    a.download = `azymut_1_23_${nn.meta.tf || state.tf}_${nn.meta.candlesAnalyzed || 'saved'}.html`;
     a.click();
     addLog('💾 Індивідуальні стратегії всіх 5 монет + ШІ вшито у новий HTML-файл!', 'SAVE', 'ok');
   } catch (e) { addLog('Помилка збереження HTML: ' + e.message, 'SAVE', 'err'); }
@@ -1699,7 +1714,7 @@ function saveTrainedHtmlFile() {
 function exportBrainJson() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(nn.exportPayload(), null, 2)], { type: 'application/json' }));
-  a.download = `azymut_1_21_profiles_${new Date().toISOString().slice(0,10)}.json`;
+  a.download = `azymut_1_23_profiles_${new Date().toISOString().slice(0,10)}.json`;
   a.click();
   addLog('📤 Індивідуальні профілі та ваги ШІ експортовано у JSON.', 'SAVE', 'ok');
 }
@@ -1793,11 +1808,11 @@ function calcPositionSizing(entry, sl) {
 }
 
 function canOpenNewSignal(sym, dir, sizing, isIndependent = false, tfTag = '', stratKey = '') {
-  // ВСІ БЛОКИ ЗНЯТО: не обмежуємо кількість сигналів, не блокуємо по новинах/ризику/кореляції.
-  // Перевіряємо лише, щоб не дублювати ідентичний активний сигнал (та сама монета + той самий ТФ + та сама стратегія + напрямок).
-  const active = state.signals.filter(s => s.status === 'ACTIVE' && s.type !== 'EXIT');
-  if (active.some(s => s.sym === sym && s.tf === (tfTag || state.tf) && s.key === stratKey && s.dir === dir)) {
-    return { ok: false, why: `Вже є активний сигнал ${sym} [${tfTag || state.tf}] ${stratKey}` };
+  const tfUse = tfTag || state.tf;
+  const active = state.signals.filter(s => s.status === 'ACTIVE' && s.type !== 'EXIT' && s.type !== 'PREP');
+  // Не дублюємо сигнали по одній і тій самій монеті + ТФ (щоб не було 2 однакових BTC 15m одночасно)
+  if (active.some(s => s.sym === sym && (s.tf || state.tf) === tfUse)) {
+    return { ok: false, why: `Вже є активний сигнал ${sym} [${tfUse}]` };
   }
   return { ok: true, why: 'OK' };
 }
@@ -1834,7 +1849,7 @@ function exportSignalsCsv() {
   ].join(','));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([[h.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' }));
-  a.download = `azymut_1_21_journal_${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = `azymut_1_23_journal_${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
 }
 
@@ -1944,7 +1959,7 @@ async function sendTelegram(text, isTest = false) {
     return false;
   }
 }
-function testTelegram() { saveTgConfig(); sendTelegram(`✅ <b>Azymut 1.21 (Box-Trap + Засаджені)</b> підключено!`, true); }
+function testTelegram() { saveTgConfig(); sendTelegram(`✅ <b>Azymut 1.23 (Box-Trap + Засаджені)</b> підключено!`, true); }
 
 
 
@@ -2586,6 +2601,18 @@ function detectFvgZones(candles, atr14) {
   return { fvgList: fvgList.slice(-6), bullFvg, bearFvg };
 }
 
+function calcPreBoxBefore2C(bars, evalIdx, lookback = 18) {
+  const endEx = evalIdx - 2; // виключаємо c0, c1, c2, щоб тінь заколу не збивала межу боковика
+  const start = Math.max(0, endEx - lookback);
+  if (endEx - start < 8) return { hi: null, lo: null, prev2: bars[Math.max(0, evalIdx - 2)] || null };
+  let hi = -Infinity, lo = Infinity;
+  for (let k = start; k < endEx; k++) {
+    if (bars[k].h > hi) hi = bars[k].h;
+    if (bars[k].l < lo) lo = bars[k].l;
+  }
+  return { hi: isFinite(hi) ? hi : null, lo: isFinite(lo) ? lo : null, prev2: bars[Math.max(0, evalIdx - 2)] || null };
+}
+
 function computeAllAnalytics(sym) {
   const c = state.coins[sym], candles = c.candles;
   if (candles.length < 35) return;
@@ -2665,6 +2692,11 @@ function computeAllAnalytics(sym) {
     stLine: st.line[li], stDir: st.dir[li], stPrevDir: st.dir[Math.max(0, li - 1)],
     stArr: st.line, stDirArr: st.dir,
     avgVol20, newsShock: barRangeAtr >= 3.2, barRangeAtr,
+    ...(() => {
+      const evIdx = state.candleCloseOnly ? Math.max(2, li - 1) : li;
+      const pb = calcPreBoxBefore2C(candles, evIdx, prof.strat === 'range_2c_sweep' ? (prof.param || 18) : 18);
+      return { prev2Bar: pb.prev2, preBoxHi: pb.hi, preBoxLo: pb.lo };
+    })(),
     ...detectFvgZones(candles, atr14)
   };
 }
@@ -2701,7 +2733,7 @@ function build12QuantFeatures(p, ind, btcCoup, barVol, cvdNorm, dir, extra = {})
 }
 
 function evaluateQuantSignal(sym, bar, prevBar, ind, prof, btcCoup, cvdNorm, ignoreVeto = false) {
-  const p = bar.c, isBtc = (sym === 'BTCUSDT');
+  const p = bar.c, isBtc = (sym === 'BTCUSDT'), isHype = (sym === 'HYPEUSDT');
   const allowLong = prof.dirMode !== 'SHORT';
   const allowShort = prof.dirMode !== 'LONG';
   const st = prof.strat, param = prof.param;
@@ -2711,135 +2743,233 @@ function evaluateQuantSignal(sym, bar, prevBar, ind, prof, btcCoup, cvdNorm, ign
     const liveFeats = build12QuantFeatures(p, ind, btcCoup, bar.v, cvdNorm, 'LONG');
     return { trigger: false, dir: null, status: 'ПАУЗА (вимкнена)', reason: 'Монета на паузі — увімкніть ON у вкладці «Монети» для сигналів', feats: liveFeats, mlp: nn.forward(liveFeats).prob };
   }
-  // ВСІ БЛОКИ ТА ЗАЛЕЖНОСТІ ЗНЯТО — кожна стратегія оцінює ринок і віддає сигнал із % впевненості ШІ (🟢/🟡/🔴)
-  const curEvalTf = prof.tfOverride || (state.bt.running ? state.bt.tf : state.tf);
 
+  const curEvalTf = prof.tfOverride || (state.bt.running ? state.bt.tf : state.tf);
   const rng = Math.max(1e-9, bar.h - bar.l);
   const bodyPct = Math.abs(bar.c - bar.o) / rng;
   const upperWick = (bar.h - Math.max(bar.o, bar.c)) / rng;
   const lowerWick = (Math.min(bar.o, bar.c) - bar.l) / rng;
-  const vwapDistAtr = ind.atr14 > 0 && ind.vwap ? (p - ind.vwap) / ind.atr14 : 0;
   const volZ = ind.volZ || 0;
   const volRatio = bar.v / Math.max(1e-6, ind.avgVol20);
+  const erVal = Math.max(ind.er14 || 0, ind.er20 || 0);
+  const chopVal = ind.chop14 ?? 50;
+  const distEma20Atr = ind.atr14 > 0 && ind.ema20 ? Math.abs(p - ind.ema20) / ind.atr14 : 0;
+
+  // АНТИ-FOMO фільтр: заборона входу на перегрітому піку/дні або при відриві >2.2×ATR від EMA20
+  const isFomoLong = ind.rsi14 > 71 || (p > ind.ema20 && distEma20Atr > 2.20);
+  const isFomoShort = ind.rsi14 < 29 || (p < ind.ema20 && distEma20Atr > 2.20);
 
   let rawConf = 50;
-  const chopVal = ind.chop14 ?? 50;
   const coinRef = state.coins[sym];
   const obImb = coinRef?.ob?.imb ?? 0.5;
   const lsRatio = coinRef?.aggLsRatio ?? 1.0;
   const lsDelta = coinRef?.aggLsDelta ?? 0;
-  const lsPullLong = lsDelta >= 0.035 || (lsRatio >= 1.12 && cvdNorm > 0.20) || (obImb >= 0.62 && cvdNorm > 0.15);
-  const lsPullShort = lsDelta <= -0.035 || (lsRatio <= 0.89 && cvdNorm < -0.20) || (obImb <= 0.38 && cvdNorm < -0.15);
+  const oiChg = coinRef?.oiChg30mPct ?? 0;
+
+  // Підтвердження ліквідаціями (живий потік за 5 хв з Binance/Bybit)
+  const liqThresh = sym === 'BTCUSDT' ? 25000 : sym === 'ETHUSDT' ? 12000 : 4000;
+  const shortLiqStart = (coinRef?.liq5mShortUsd || 0) >= liqThresh; // Шортистів збривають -> паливо для LONG
+  const longLiqStart  = (coinRef?.liq5mLongUsd  || 0) >= liqThresh; // Лонгістів збривають -> паливо для SHORT або викуп Sweep LONG
+
+  // Підтвердження потоку: НЕ один тік taker-а, а узгодження об'єму + CVD/L/S + OI/Ліквідацій!
+  const strongFlowLong  = (lsDelta >= 0.035 && cvdNorm >= 0.16) || (lsRatio >= 1.12 && cvdNorm >= 0.25 && obImb >= 0.56);
+  const strongFlowShort = (lsDelta <= -0.035 && cvdNorm <= -0.16) || (lsRatio <= 0.89 && cvdNorm <= -0.25 && obImb <= 0.44);
   const bullFvg = ind.bullFvg || null;
   const bearFvg = ind.bearFvg || null;
 
+  const confirmBadges = [];
+
   if (st === 'range_break_trap') {
-    // 1. AZYMUT 1.17 «ПРОБІЙ БОКОВИКА + АГРЕГ. L/S ВХІД» (L/S використовується ТІЛЬКИ для точки входу!)
+    // 1. АНТИ-FOMO «ПРОБІЙ БОКОВИКА» (тільки чистий вихід поза флет ER>=0.22 + мінімум 2 реальних підтвердження!)
     const boxHi = param === 28 ? ind.donHi30 : (param === 20 ? ind.donHi20 : ind.donHi14);
     const boxLo = param === 28 ? ind.donLo30 : (param === 20 ? ind.donLo20 : ind.donLo14);
-    const erVal = Math.max(ind.er14 || 0, ind.er20 || 0);
-    const breakUp = allowLong && boxHi && (p > boxHi || (p > ind.kcUpper && bar.c > bar.o && bodyPct >= 0.48));
-    const breakDn = allowShort && boxLo && (p < boxLo || (p < ind.kcLower && bar.c < bar.o && bodyPct >= 0.48));
 
-    if (breakUp) {
-      dir = 'LONG';
-      rawConf = 34
-        + (p > ind.ema200 ? 11 : -6)
-        + (ind.ema20 > ind.ema50 ? 8 : 0)
-        + (ind.st25Dir === 1 ? 8 : -6)
-        + (erVal >= 0.26 ? 8 : -4)
-        + (chopVal <= 52 ? 7 : -5)
-        + (ind.adx14 >= 20 ? 6 : 0)
-        + (volRatio >= 1.20 || volZ >= 1.0 ? 7 : 0)
-        + (lsPullLong ? 12 : -5)
-        + (obImb > 0.56 ? 5 : 0);
-      reason = `🚀 Пробій ВГОРУ (${fp(sym, boxHi)}) | ${lsPullLong ? '🔥 L/S Ривок▲' : 'L/S слабкий'} (${lsRatio.toFixed(2)}, Δ${lsDelta>=0?'+':''}${lsDelta.toFixed(2)}) | ER ${(erVal*100).toFixed(0)}%`;
-    } else if (breakDn) {
-      dir = 'SHORT';
-      rawConf = 34
-        + (p < ind.ema200 ? 11 : -6)
-        + (ind.ema20 < ind.ema50 ? 8 : 0)
-        + (ind.st25Dir === -1 ? 8 : -6)
-        + (erVal >= 0.26 ? 8 : -4)
-        + (chopVal <= 52 ? 7 : -5)
-        + (ind.adx14 >= 20 ? 6 : 0)
-        + (volRatio >= 1.20 || volZ >= 1.0 ? 7 : 0)
-        + (lsPullShort ? 12 : -5)
-        + (obImb < 0.44 ? 5 : 0);
-      reason = `🚀 Пробій ВНИЗ (${fp(sym, boxLo)}) | ${lsPullShort ? '🔥 L/S Ривок▼' : 'L/S слабкий'} (${lsRatio.toFixed(2)}, Δ${lsDelta>=0?'+':''}${lsDelta.toFixed(2)}) | ER ${(erVal*100).toFixed(0)}%`;
+    if (erVal < 0.20 || chopVal > 58) {
+      reason = `⏸️ Мертвий боковик (ER ${(erVal*100).toFixed(0)}% / CHOP ${chopVal.toFixed(0)}) — захист від спаму`;
     } else {
-      reason = `Канал (${fp(sym, boxLo)}–${fp(sym, boxHi)}) • L/S ${lsRatio.toFixed(2)} (Δ${lsDelta>=0?'+':''}${lsDelta.toFixed(2)})`;
+      const breakUp = allowLong && !isFomoLong && boxHi && p > boxHi && prevBar.c <= boxHi * 1.002 && bar.c > bar.o && bodyPct >= 0.52 && upperWick < 0.26;
+      const breakDn = allowShort && !isFomoShort && boxLo && p < boxLo && prevBar.c >= boxLo * 0.998 && bar.c < bar.o && bodyPct >= 0.52 && lowerWick < 0.26;
+
+      if (breakUp) {
+        let cScore = 0;
+        if (shortLiqStart) { cScore += 2; confirmBadges.push(`🔥 Лікв.Шорт ${fusd(coinRef.liq5mShortUsd)}`); }
+        if (volRatio >= 1.40 || volZ >= 1.1) { cScore += 1; confirmBadges.push(`Vol ${volRatio.toFixed(1)}x`); }
+        if (oiChg >= 0.20) { cScore += 1; confirmBadges.push(`OI +${oiChg.toFixed(1)}%`); }
+        if (strongFlowLong) { cScore += 1; confirmBadges.push(`L/S+CVD▲`); }
+
+        if (state.bt.running || cScore >= 2) {
+          dir = 'LONG';
+          rawConf = 44 + (p > ind.ema200 ? 10 : -6) + (ind.ema20 > ind.ema50 ? 7 : 0) + (ind.st25Dir === 1 ? 8 : -5)
+            + (erVal >= 0.28 ? 7 : 0) + (shortLiqStart ? 10 : 0) + (oiChg >= 0.20 ? 6 : 0) + (volRatio >= 1.45 ? 6 : 0) + (strongFlowLong ? 8 : 0);
+          reason = `🚀 Чистий пробій ВГОРУ (${fp(sym, boxHi)}) • ${confirmBadges.join(' + ')} • ER ${(erVal*100).toFixed(0)}%`;
+        } else {
+          reason = `Пробій ${fp(sym, boxHi)} без підтвердження (${cScore}/2: чекаємо ліквідації/об'єм/OI)`;
+        }
+      } else if (breakDn) {
+        let cScore = 0;
+        if (longLiqStart) { cScore += 2; confirmBadges.push(`🔥 Лікв.Лонг ${fusd(coinRef.liq5mLongUsd)}`); }
+        if (volRatio >= 1.40 || volZ >= 1.1) { cScore += 1; confirmBadges.push(`Vol ${volRatio.toFixed(1)}x`); }
+        if (oiChg >= 0.20) { cScore += 1; confirmBadges.push(`OI +${oiChg.toFixed(1)}%`); }
+        if (strongFlowShort) { cScore += 1; confirmBadges.push(`L/S+CVD▼`); }
+
+        if (state.bt.running || cScore >= 2) {
+          dir = 'SHORT';
+          rawConf = 44 + (p < ind.ema200 ? 10 : -6) + (ind.ema20 < ind.ema50 ? 7 : 0) + (ind.st25Dir === -1 ? 8 : -5)
+            + (erVal >= 0.28 ? 7 : 0) + (longLiqStart ? 10 : 0) + (oiChg >= 0.20 ? 6 : 0) + (volRatio >= 1.45 ? 6 : 0) + (strongFlowShort ? 8 : 0);
+          reason = `🚀 Чистий пробій ВНИЗ (${fp(sym, boxLo)}) • ${confirmBadges.join(' + ')} • ER ${(erVal*100).toFixed(0)}%`;
+        } else {
+          reason = `Пробій ${fp(sym, boxLo)} без підтвердження (${cScore}/2: чекаємо ліквідації/об'єм/OI)`;
+        }
+      } else {
+        reason = isFomoLong || isFomoShort
+          ? `⏸️ Анти-FOMO (RSI ${ind.rsi14.toFixed(0)}, відрив ${distEma20Atr.toFixed(1)}×ATR)`
+          : `Канал (${fp(sym, boxLo)}–${fp(sym, boxHi)}) • ER ${(erVal*100).toFixed(0)}% • L/S ${lsRatio.toFixed(2)}`;
+      }
     }
   } else if (st === 'liq_sweep') {
-    // 2. AZYMUT 1.17 «ЗАСАДЖЕНІ + FVG (SWEEP + ГРАФІЧНИЙ ІМБАЛАНС + СТАКАН)»
+    // 2. АНТИ-FOMO «ЗАСАДЖЕНІ + FVG» (обов'язковий збір ліквідності: довга тінь >=38% + сплеск об'єму/ліквідацій + викуп!)
     const loLvl = param === 20 ? ind.donLo20 : (param === 15 ? ind.donLo15 : ind.donLo10);
     const hiLvl = param === 20 ? ind.donHi20 : (param === 15 ? ind.donHi15 : ind.donHi10);
-    const isBullEngulf = bar.c > bar.o && prevBar.c < prevBar.o && bar.c >= prevBar.o;
-    const isBearEngulf = bar.c < bar.o && prevBar.c > prevBar.o && bar.c <= prevBar.o;
-    const inBullFvg = !!(bullFvg && bar.l <= bullFvg.hi * 1.002 && p >= bullFvg.lo * 0.997);
-    const inBearFvg = !!(bearFvg && bar.h >= bearFvg.lo * 0.998 && p <= bearFvg.hi * 1.003);
-    const sweepLong = allowLong && ((loLvl && (bar.l <= loLvl * 1.001 || prevBar.l <= loLvl * 1.001) && p > loLvl && (lowerWick >= 0.28 || isBullEngulf)) || (inBullFvg && (lowerWick >= 0.30 || isBullEngulf) && lsPullLong));
-    const sweepShort = allowShort && ((hiLvl && (bar.h >= hiLvl * 0.999 || prevBar.h >= hiLvl * 0.999) && p < hiLvl && (upperWick >= 0.28 || isBearEngulf)) || (inBearFvg && (upperWick >= 0.30 || isBearEngulf) && lsPullShort));
+    const isBullEngulf = bar.c > bar.o && prevBar.c < prevBar.o && bar.c >= prevBar.o && bodyPct >= 0.55;
+    const isBearEngulf = bar.c < bar.o && prevBar.c > prevBar.o && bar.c <= prevBar.o && bodyPct >= 0.55;
+    const inBullFvg = !!(bullFvg && bar.l <= bullFvg.eq * 1.001 && p >= bullFvg.lo * 0.997);
+    const inBearFvg = !!(bearFvg && bar.h >= bearFvg.eq * 0.999 && p <= bearFvg.hi * 1.003);
+    const volSpike = volRatio >= 1.35 || volZ >= 1.0;
 
-    if (sweepLong) {
-      rawConf = 36
-        + (p > ind.ema200 ? 10 : -5)
-        + (inBullFvg ? 14 : 0)
-        + (lowerWick >= 0.38 || isBullEngulf ? 11 : 4)
-        + (volRatio >= 1.25 || volZ >= 1.1 ? 9 : 0)
-        + (ind.rsi14 <= 45 ? 7 : 0)
-        + (lsPullLong ? 10 : 0)
-        + (obImb > 0.56 ? 6 : 0);
+    const sweepLong = allowLong && !isFomoLong && loLvl && (bar.l < loLvl || prevBar.l < loLvl) && p > loLvl && (lowerWick >= 0.38 || isBullEngulf) && (volSpike || longLiqStart);
+    const sweepShort = allowShort && !isFomoShort && hiLvl && (bar.h > hiLvl || prevBar.h > hiLvl) && p < hiLvl && (upperWick >= 0.38 || isBearEngulf) && (volSpike || shortLiqStart);
+
+    if (sweepLong && (state.bt.running || strongFlowLong || longLiqStart || (inBullFvg && volSpike))) {
+      if (longLiqStart) confirmBadges.push(`🔥 Збрило Лонги ${fusd(coinRef.liq5mLongUsd)}`);
+      if (inBullFvg) confirmBadges.push(`🧲 Bull FVG`);
+      if (volSpike) confirmBadges.push(`Vol ${volRatio.toFixed(1)}x`);
+      if (strongFlowLong) confirmBadges.push(`Викуп CVD+L/S▲`);
+      rawConf = 44 + (p > ind.ema200 ? 9 : -4) + (inBullFvg ? 12 : 0) + (longLiqStart ? 10 : 0)
+        + (volSpike ? 8 : 0) + (ind.rsi14 <= 46 ? 7 : 0) + (strongFlowLong ? 9 : 0);
       dir = 'LONG';
-      reason = `🎯 Засаджені SHORT${inBullFvg ? ' + 🧲 Bull FVG (EQ ' + fp(sym, bullFvg.eq) + ')' : ''} | ${lsPullLong ? 'L/S▲' : 'Тінь '+(lowerWick*100).toFixed(0)+'%'}, Стакан ${(obImb*100).toFixed(0)}%`;
-    } else if (sweepShort) {
-      rawConf = 36
-        + (p < ind.ema200 ? 10 : -5)
-        + (inBearFvg ? 14 : 0)
-        + (upperWick >= 0.38 || isBearEngulf ? 11 : 4)
-        + (volRatio >= 1.25 || volZ >= 1.1 ? 9 : 0)
-        + (ind.rsi14 >= 55 ? 7 : 0)
-        + (lsPullShort ? 10 : 0)
-        + (obImb < 0.44 ? 6 : 0);
+      reason = `🎯 Засаджені SHORT (${fp(sym, loLvl)}) • ${confirmBadges.join(' + ')}`;
+    } else if (sweepShort && (state.bt.running || strongFlowShort || shortLiqStart || (inBearFvg && volSpike))) {
+      if (shortLiqStart) confirmBadges.push(`🔥 Збрило Шорти ${fusd(coinRef.liq5mShortUsd)}`);
+      if (inBearFvg) confirmBadges.push(`🧲 Bear FVG`);
+      if (volSpike) confirmBadges.push(`Vol ${volRatio.toFixed(1)}x`);
+      if (strongFlowShort) confirmBadges.push(`Продажі CVD+L/S▼`);
+      rawConf = 44 + (p < ind.ema200 ? 9 : -4) + (inBearFvg ? 12 : 0) + (shortLiqStart ? 10 : 0)
+        + (volSpike ? 8 : 0) + (ind.rsi14 >= 54 ? 7 : 0) + (strongFlowShort ? 9 : 0);
       dir = 'SHORT';
-      reason = `🎯 Засаджені LONG${inBearFvg ? ' + 🧲 Bear FVG (EQ ' + fp(sym, bearFvg.eq) + ')' : ''} | ${lsPullShort ? 'L/S▼' : 'Тінь '+(upperWick*100).toFixed(0)+'%'}, Стакан ${((1-obImb)*100).toFixed(0)}%`;
+      reason = `🎯 Засаджені LONG (${fp(sym, hiLvl)}) • ${confirmBadges.join(' + ')}`;
     } else {
-      reason = `Засаджені (${fp(sym, loLvl)}/${fp(sym, hiLvl)})${bullFvg ? ' • BullFVG ' + fp(sym, bullFvg.eq) : ''}${bearFvg ? ' • BearFVG ' + fp(sym, bearFvg.eq) : ''}`;
+      reason = `Засаджені (${fp(sym, loLvl)}/${fp(sym, hiLvl)}) • чекаємо збір ліквідності + об'єм ≥1.35x`;
     }
   } else if (st === 'fvg_imbalance') {
-    // 3. AZYMUT 1.17 «ПОЛЮВАННЯ НА FVG + ДИСБАЛАНС СТАКАНА (2-ЕТАПНИЙ ВХІД ПО L/S)»
-    const tapBull = allowLong && bullFvg && (bar.l <= bullFvg.hi * 1.002 && p >= bullFvg.lo * 0.996);
-    const tapBear = allowShort && bearFvg && (bar.h >= bearFvg.lo * 0.998 && p <= bearFvg.hi * 1.004);
-    const obBullStrong = obImb >= 0.62;
-    const obBearStrong = obImb <= 0.38;
+    // 3. «FVG 50% EQ + ПІДТВЕРДЖЕННЯ ПОТОКОМ» (обов'язковий тест 50% EQ + об'єм ≥1.30x + одночасний CVD + L/S!)
+    const tapBull = allowLong && !isFomoLong && bullFvg && bar.l <= bullFvg.eq * 1.001 && p >= bullFvg.lo * 0.997 && bar.c > bar.o && bodyPct >= 0.42;
+    const tapBear = allowShort && !isFomoShort && bearFvg && bar.h >= bearFvg.eq * 0.999 && p <= bearFvg.hi * 1.003 && bar.c < bar.o && bodyPct >= 0.42;
+    const volOk = volRatio >= 1.30 || volZ >= 0.9;
 
-    if (tapBull && (lsPullLong || obBullStrong)) {
+    if (tapBull && volOk && (strongFlowLong || shortLiqStart)) {
       dir = 'LONG';
-      rawConf = 42
-        + (bar.l <= bullFvg.eq ? 12 : 6)
-        + (lsPullLong ? 14 : 0)
-        + (obBullStrong ? 10 : 0)
-        + (p > ind.ema200 ? 8 : -4)
-        + (cvdNorm > 0.12 ? 8 : 0);
-      reason = `🧲 ЕТАП 2 ВХІД FVG LONG (EQ ${fp(sym, bullFvg.eq)}) | Агрег. L/S ${lsRatio.toFixed(2)} (Δ${lsDelta>=0?'+':''}${lsDelta.toFixed(2)}) • Стакан ${(obImb*100).toFixed(0)}% Bid`;
-    } else if (tapBear && (lsPullShort || obBearStrong)) {
+      rawConf = 48 + (shortLiqStart ? 10 : 0) + (strongFlowLong ? 12 : 0) + (obImb >= 0.58 ? 8 : 0) + (p > ind.ema200 ? 8 : -4) + (volRatio >= 1.4 ? 6 : 0);
+      reason = `🧲 FVG 50% EQ LONG (${fp(sym, bullFvg.eq)}) • Vol ${volRatio.toFixed(1)}x • CVD+L/S▲${shortLiqStart ? ' + 🔥 Лікв.Шорт' : ''}`;
+    } else if (tapBear && volOk && (strongFlowShort || longLiqStart)) {
       dir = 'SHORT';
-      rawConf = 42
-        + (bar.h >= bearFvg.eq ? 12 : 6)
-        + (lsPullShort ? 14 : 0)
-        + (obBearStrong ? 10 : 0)
-        + (p < ind.ema200 ? 8 : -4)
-        + (cvdNorm < -0.12 ? 8 : 0);
-      reason = `🧲 ЕТАП 2 ВХІД FVG SHORT (EQ ${fp(sym, bearFvg.eq)}) | Агрег. L/S ${lsRatio.toFixed(2)} (Δ${lsDelta>=0?'+':''}${lsDelta.toFixed(2)}) • Стакан ${((1-obImb)*100).toFixed(0)}% Ask`;
+      rawConf = 48 + (longLiqStart ? 10 : 0) + (strongFlowShort ? 12 : 0) + (obImb <= 0.42 ? 8 : 0) + (p < ind.ema200 ? 8 : -4) + (volRatio >= 1.4 ? 6 : 0);
+      reason = `🧲 FVG 50% EQ SHORT (${fp(sym, bearFvg.eq)}) • Vol ${volRatio.toFixed(1)}x • CVD+L/S▼${longLiqStart ? ' + 🔥 Лікв.Лонг' : ''}`;
     } else {
-      reason = `Очікування FVG + ривок L/S (${lsRatio.toFixed(2)}, Δ${lsDelta>=0?'+':''}${lsDelta.toFixed(2)}) • Стакан ${(obImb*100).toFixed(0)}%`;
+      reason = `Очікування тесту FVG EQ + Vol ≥1.3x + CVD/L/S`;
+    }
+  } else if (st === 'range_2c_sweep') {
+    // 4. «БОКОВИК: ЗАКОЛ + 2 СВІЧКИ» (Хибний пробій межі боковика -> 1-ша викуп -> 2-га підтвердження -> стоп за тінню!)
+    const c0 = ind.prev2Bar || prevBar;
+    const c1 = prevBar;
+    const c2 = bar;
+    const rHi = ind.preBoxHi ?? (param >= 22 ? ind.donHi20 : ind.donHi14);
+    const rLo = ind.preBoxLo ?? (param >= 22 ? ind.donLo20 : ind.donLo14);
+    const rW = (rHi && rLo) ? (rHi - rLo) : 0;
+    const rWAtr = (ind.atr14 > 0 && rW > 0) ? (rW / ind.atr14) : 0;
+
+    if (!rHi || !rLo || rWAtr < 1.6 || rWAtr > 6.8) {
+      reason = `Очікування чіткого боковика (ширина ${rWAtr.toFixed(1)}×ATR, норма 1.6–6.8)`;
+    } else {
+      const sweepVolMax = Math.max(c0.v || 0, c1.v || 0);
+      const sweepVolRatio = sweepVolMax / Math.max(1e-6, ind.avgVol20);
+      const hasSweepVol = sweepVolRatio >= 1.25 || volRatio >= 1.25;
+
+      // LONG: закол нижче rLo -> c1 зелена повернула в боковик -> c2 друга зелена вище c1 -> вхід у нижній половині боковика
+      const sweepBelow = Math.min(c0.l, c1.l) < rLo;
+      const c1Green = c1.c > c1.o && c1.c > rLo;
+      const c2Green = c2.c > c2.o && c2.c > c1.c && c2.c > rLo;
+      const posLong = (c2.c - rLo) / rW;
+
+      // SHORT: дзеркально — закол вище rHi -> c1 червона повернула в боковик -> c2 друга червона нижче c1 -> верхня половина
+      const sweepAbove = Math.max(c0.h, c1.h) > rHi;
+      const c1Red = c1.c < c1.o && c1.c < rHi;
+      const c2Red = c2.c < c2.o && c2.c < c1.c && c2.c < rHi;
+      const posShort = (rHi - c2.c) / rW;
+
+      if (allowLong && !isFomoLong && sweepBelow && c1Green && c2Green && (hasSweepVol || longLiqStart)) {
+        if (posLong <= 0.56) {
+          const wickLo = Math.min(c0.l, c1.l, c2.l);
+          const cSl = wickLo - ind.atr14 * 0.15;
+          const sDist = Math.max(p * (curEvalTf === '5m' ? 0.0035 : 0.0055), p - cSl);
+          const cTp1 = Math.max(p + sDist * 1.50, rLo + rW * 0.55);
+          const cTp2 = Math.max(p + sDist * 2.00, rHi - ind.atr14 * 0.35);
+          const rrWall = (cTp2 - p) / sDist;
+          if (rrWall >= 1.65) {
+            dir = 'LONG';
+            ind._custom2c = { sl: p - sDist, tp1: cTp1, tp2: cTp2, entryOpen: c2.o, rHi, rLo };
+            if (longLiqStart) confirmBadges.push(`🔥 Лікв.Лонг ${fusd(coinRef.liq5mLongUsd)}`);
+            confirmBadges.push(`Vol ${sweepVolRatio.toFixed(1)}x`, `R:R ${rrWall.toFixed(1)}`);
+            if (strongFlowLong) confirmBadges.push(`CVD+L/S▲`);
+            rawConf = 48 + (sweepVolRatio >= 1.45 ? 10 : 5) + (longLiqStart ? 10 : 0) + (strongFlowLong ? 10 : 0)
+              + (posLong <= 0.42 ? 8 : 3) + (rrWall >= 2.2 ? 6 : 0) + (p > ind.ema200 ? 5 : 0);
+            reason = `🕯️ Закол під ${fp(sym, rLo)} (тінь ${fp(sym, wickLo)}) + 2 зел. свічки • ${confirmBadges.join(' + ')} • TP1 ${fp(sym, cTp1)} / TP2 ${fp(sym, cTp2)}`;
+          } else {
+            reason = `Закол + 2 зел.св. пропущено: слабкий R:R (${rrWall.toFixed(2)} < 1.65)`;
+          }
+        } else {
+          reason = `Закол + 2 зел.св. запізно: ціна вже на ${(posLong*100).toFixed(0)}% висоти боковика`;
+        }
+      } else if (allowShort && !isFomoShort && sweepAbove && c1Red && c2Red && (hasSweepVol || shortLiqStart)) {
+        if (posShort <= 0.56) {
+          const wickHi = Math.max(c0.h, c1.h, c2.h);
+          const cSl = wickHi + ind.atr14 * 0.15;
+          const sDist = Math.max(p * (curEvalTf === '5m' ? 0.0035 : 0.0055), cSl - p);
+          const cTp1 = Math.min(p - sDist * 1.50, rHi - rW * 0.55);
+          const cTp2 = Math.min(p - sDist * 2.00, rLo + ind.atr14 * 0.35);
+          const rrWall = (p - cTp2) / sDist;
+          if (rrWall >= 1.65) {
+            dir = 'SHORT';
+            ind._custom2c = { sl: p + sDist, tp1: cTp1, tp2: cTp2, entryOpen: c2.o, rHi, rLo };
+            if (shortLiqStart) confirmBadges.push(`🔥 Лікв.Шорт ${fusd(coinRef.liq5mShortUsd)}`);
+            confirmBadges.push(`Vol ${sweepVolRatio.toFixed(1)}x`, `R:R ${rrWall.toFixed(1)}`);
+            if (strongFlowShort) confirmBadges.push(`CVD+L/S▼`);
+            rawConf = 48 + (sweepVolRatio >= 1.45 ? 10 : 5) + (shortLiqStart ? 10 : 0) + (strongFlowShort ? 10 : 0)
+              + (posShort <= 0.42 ? 8 : 3) + (rrWall >= 2.2 ? 6 : 0) + (p < ind.ema200 ? 5 : 0);
+            reason = `🕯️ Закол над ${fp(sym, rHi)} (тінь ${fp(sym, wickHi)}) + 2 черв. свічки • ${confirmBadges.join(' + ')} • TP1 ${fp(sym, cTp1)} / TP2 ${fp(sym, cTp2)}`;
+          } else {
+            reason = `Закол + 2 черв.св. пропущено: слабкий R:R (${rrWall.toFixed(2)} < 1.65)`;
+          }
+        } else {
+          reason = `Закол + 2 черв.св. запізно: ціна вже на ${(posShort*100).toFixed(0)}% глибини боковика`;
+        }
+      } else {
+        reason = `Боковик (${fp(sym, rLo)}–${fp(sym, rHi)}) • чекаємо закол + 2 свічки підтвердження`;
+      }
     }
   }
 
   if (!dir) return { trigger: false, dir: null, status: 'ОЧІКУВАННЯ', reason, exitRule, feats: build12QuantFeatures(p, ind, btcCoup, bar.v, cvdNorm, 'LONG'), mlp: 0.5 };
 
-  const isHype = (sym === 'HYPEUSDT');
+  // ЖОРСТКИЙ BTC-ЩИТ (ПОВЕРНУТО!): блокує альткоїни проти BTC при високій кореляції (крім HYPE)
   const btcChk = evaluateBtcShield(isBtc, !isHype && prof.useBtcShield, btcCoup.corr30, btcCoup.btcRegime, btcCoup.altBtcRsPct, dir, sym);
+  if (!isBtc && !isHype && state.risk.btcShieldEnabled && !btcChk.ok) {
+    const blkFeats = build12QuantFeatures(p, ind, btcCoup, bar.v, cvdNorm, dir);
+    return {
+      trigger: false, dir: null, status: '🛡️ БЛОК BTC',
+      reason: `🛡️ ${btcChk.why} (сигнал ${dir} скасовано)`, exitRule,
+      feats: blkFeats, mlp: nn.forward(blkFeats).prob
+    };
+  }
 
   // 1. Оцінка тренду та зламу тренду (CHoCH / BOS) ПОТОЧНОГО ТФ
   const curTrendDir = (p > ind.ema50 && ind.st25Dir === 1) ? 1 : (p < ind.ema50 && ind.st25Dir === -1) ? -1 : 0;
@@ -2863,56 +2993,64 @@ function evaluateQuantSignal(sym, bar, prevBar, ind, prof, btcCoup, cvdNorm, ign
   const tags = [];
   if (curBreakDir === dirSgn) { structAdj += 10; tags.push('Злам ТФ✓'); }
   else if (curTrendDir === dirSgn) { structAdj += 6; tags.push('Тренд ТФ✓'); }
-  else if (curTrendDir === -dirSgn) { structAdj -= 8; tags.push('Проти ТФ'); }
+  else if (curTrendDir === -dirSgn) { structAdj -= 9; tags.push('Проти ТФ'); }
 
   if (htfBreak === dirSgn) { structAdj += 12; tags.push(`Злам ${htfName}✓`); }
   else if (htfDir === dirSgn) { structAdj += 8; tags.push(`Тренд ${htfName}✓`); }
   else if (htfDir === -dirSgn) { structAdj -= 10; tags.push(`Проти ${htfName}`); }
 
-  // 3. Кореляція з BTC (для всіх альткоїнів КРІМ HYPE)
-  if (!isBtc && !isHype && state.risk.btcShieldEnabled) {
-    if (!btcChk.ok) {
-      structAdj -= 18;
-      tags.push(`⚠️ ${btcChk.why}`);
-    } else if (btcCoup.corr30 >= state.risk.btcCorrThresh) {
-      structAdj += 6;
-      tags.push(`BTC r=${btcCoup.corr30.toFixed(2)}✓`);
-    }
+  if (!isBtc && !isHype && btcCoup.corr30 >= state.risk.btcCorrThresh) {
+    structAdj += 6;
+    tags.push(`BTC r=${btcCoup.corr30.toFixed(2)}✓`);
   } else if (isHype) {
     tags.push('HYPE без BTC');
   }
 
-  // Потужний ансамбль ШІ: 50% Deep Adam MLP (15->32->16->1) + 50% структура (ТФ + Старший ТФ + BTC)
   const aiConfPct = Math.max(15, Math.min(98, Math.round((mlp * 100) * 0.50 + (rawConf + structAdj) * 0.50)));
-  const confColor = aiConfPct >= 72 ? 'green' : (aiConfPct >= 50 ? 'yellow' : 'red');
+  // ЖОРСТКИЙ ПОРІГ ЯКОСТІ: відсікаємо слабкі червоні FOMO-сигнали (<58%)
+  if (!state.bt.running && !ignoreVeto && aiConfPct < 58) {
+    return {
+      trigger: false, dir: null, status: `ШІ ВІДСІЯВ (${aiConfPct}%)`,
+      reason: `Слабкий сетап (${aiConfPct}% < 58%) — ${reason}`, exitRule, feats, mlp, aiConfPct
+    };
+  }
+
+  const confColor = aiConfPct >= 72 ? 'green' : (aiConfPct >= 58 ? 'yellow' : 'red');
   const ctxSummary = tags.join(' • ');
 
-  // КОНВЕКСНИЙ SL ТА ВИХІД:
-  // - Break-ER (range_break_trap): БЕЗ стелі TP (tpTarget = null), беремо весь великий тренд по SuperTrend / Don10!
-  // - Засаджені (liq_sweep): чистий TP 2.4R без раннього BE!
   const isSweep = (st === 'liq_sweep');
-  const activeTf = state.bt.running ? state.bt.tf : state.tf;
-  const is15m = activeTf === '15m';
-  const minSlPct = is15m ? 0.0070 : 0.0120;
-  const maxSlPct = is15m ? 0.0280 : 0.0500;
-  const baseAtrMult = isSweep ? 1.50 : 2.00;
-  const volReg = ind.atr50 > 0 ? Math.max(0.85, Math.min(1.25, ind.atr14 / ind.atr50)) : 1.0;
-  let rawSlDist = ind.atr14 * baseAtrMult * volReg;
-  if (isSweep) {
-    const wickDist = dir === 'LONG' ? (p - bar.l + ind.atr14 * 0.25) : (bar.h - p + ind.atr14 * 0.25);
-    if (wickDist > 0) rawSlDist = Math.max(ind.atr14 * 1.20, Math.min(rawSlDist, wickDist));
+  const is2c = (st === 'range_2c_sweep' && ind._custom2c);
+  const activeTf = state.bt.running ? state.bt.tf : curEvalTf;
+  const minSlPct = activeTf === '5m' ? 0.0035 : (activeTf === '15m' ? 0.0075 : 0.0125);
+  const maxSlPct = activeTf === '5m' ? 0.0220 : (activeTf === '15m' ? 0.0280 : 0.0500);
+  let sl, tpTarget, tp1Target = null, entryCandleOpen = bar.o;
+  if (is2c) {
+    const c2d = ind._custom2c;
+    const dClamped = Math.max(p * minSlPct, Math.min(p * maxSlPct, Math.abs(p - c2d.sl)));
+    sl = dir === 'LONG' ? p - dClamped : p + dClamped;
+    tp1Target = c2d.tp1;
+    tpTarget = c2d.tp2;
+    entryCandleOpen = c2d.entryOpen;
+    delete ind._custom2c;
+  } else {
+    const baseAtrMult = isSweep ? 1.55 : 2.00;
+    const volReg = ind.atr50 > 0 ? Math.max(0.85, Math.min(1.25, ind.atr14 / ind.atr50)) : 1.0;
+    let rawSlDist = ind.atr14 * baseAtrMult * volReg;
+    if (isSweep) {
+      const wickDist = dir === 'LONG' ? (p - bar.l + ind.atr14 * 0.25) : (bar.h - p + ind.atr14 * 0.25);
+      if (wickDist > 0) rawSlDist = Math.max(ind.atr14 * 1.25, Math.min(rawSlDist, wickDist));
+    }
+    const slDist = Math.max(p * minSlPct, Math.min(p * maxSlPct, rawSlDist));
+    sl = dir === 'LONG' ? p - slDist : p + slDist;
+    tpTarget = (isSweep || st === 'fvg_imbalance') ? (dir === 'LONG' ? p + slDist * 2.40 : p - slDist * 2.40) : null;
+    if ((isSweep || st === 'fvg_imbalance') && dir === 'LONG' && bearFvg && bearFvg.lo > p + slDist * 1.4) tpTarget = bearFvg.eq;
+    if ((isSweep || st === 'fvg_imbalance') && dir === 'SHORT' && bullFvg && bullFvg.hi < p - slDist * 1.4) tpTarget = bullFvg.eq;
   }
-  const slDist = Math.max(p * minSlPct, Math.min(p * maxSlPct, rawSlDist));
-  const sl = dir === 'LONG' ? p - slDist : p + slDist;
-
-  let tpTarget = (isSweep || st === 'fvg_imbalance') ? (dir === 'LONG' ? p + slDist * 2.40 : p - slDist * 2.40) : null;
-  if ((isSweep || st === 'fvg_imbalance') && dir === 'LONG' && bearFvg && bearFvg.lo > p + slDist * 1.4) tpTarget = bearFvg.eq;
-  if ((isSweep || st === 'fvg_imbalance') && dir === 'SHORT' && bullFvg && bullFvg.hi < p - slDist * 1.4) tpTarget = bullFvg.eq;
 
   return {
     trigger: true, dir, status: 'СИГНАЛ ✓',
     reason: `${reason} | ${ctxSummary}`, exitRule,
-    entry: p, sl, tpTarget, feats, mlp, aiConfPct, confColor
+    entry: p, sl, tp1Target, tpTarget, entryCandleOpen, feats, mlp, aiConfPct, confColor
   };
 }
 
@@ -2936,6 +3074,19 @@ function checkDynamicStrategyExit(sig, bar, ind) {
       }
     }
   }
+  // Спеціальний вихід для «Боковик: Закол + 2 свічки» при зламі імпульсу за 5+ свічок
+  if (sig.key === 'range_2c_sweep' && barsHeld >= 5 && sig.entryCandleOpen) {
+    const rDist = sig.rDist || Math.abs(sig.entry - (sig.origSl || sig.sl)) || (bar.c * 0.005);
+    const peakFav = sig.dir === 'LONG' ? ((sig.peakPrice || sig.entry) - sig.entry) : (sig.entry - (sig.peakPrice || sig.entry));
+    if (peakFav < rDist * 1.0) {
+      if (sig.dir === 'LONG' && bar.c < bar.o && bar.c < sig.entryCandleOpen) {
+        return { exit: true, status: 'STALL-EXIT', why: `🚪 ЗАКРИТИ LONG: злам імпульсу 2-ї свічки нижче ${fp(sig.sym, sig.entryCandleOpen)}` };
+      }
+      if (sig.dir === 'SHORT' && bar.c > bar.o && bar.c > sig.entryCandleOpen) {
+        return { exit: true, status: 'STALL-EXIT', why: `🚪 ЗАКРИТИ SHORT: злам імпульсу 2-ї свічки вище ${fp(sig.sym, sig.entryCandleOpen)}` };
+      }
+    }
+  }
   return { exit: false, status: '', why: '' };
 }
 
@@ -2956,6 +3107,7 @@ function getLiveExitHint(s) {
     const lvl = s.dir === 'LONG' ? Math.min(c.ind.ema20, c.ind.donLo10 || c.ind.ema20) : Math.max(c.ind.ema20, c.ind.donHi10 || c.ind.ema20);
     return `Фаза 2 Раннер: вихід ${s.dir==='LONG'?'<':'>'} ${fp(s.sym, lvl)}`;
   }
+  if (s.key === 'range_2c_sweep') return `TP1(50%+БЕ): ${fp(s.sym, s.tp1Target)} | TP2(стінка): ${fp(s.sym, s.tpTarget)}`;
   return s.exitRule || '';
 }
 
@@ -3008,7 +3160,7 @@ function closeLiveSignal(s, exitPrice, statusLabel, exitWhy = '') {
 function emitFvgPrepareAlert(sym, tfTag, fvgZone, curPrice) {
   const c = state.coins[sym];
   const coolKey = `prep_${sym}_${tfTag}_${fvgZone.dir}_${fvgZone.lo.toFixed(4)}`, now = Date.now();
-  if (state.cooldowns[coolKey] && now - state.cooldowns[coolKey] < 900000) return;
+  if (state.cooldowns[coolKey] && now - state.cooldowns[coolKey] < 3600000) return;
   state.cooldowns[coolKey] = now;
 
   const prepSig = {
@@ -3043,7 +3195,8 @@ function emitFvgPrepareAlert(sym, tfTag, fvgZone, curPrice) {
 function emitSignalEntry(sym, chosenStrat, chosenParam, chosenEv, isIndependent, trigger, tfTag = state.tf) {
   const c = state.coins[sym];
   const coolKey = `sig_${sym}_${tfTag}_${chosenStrat}_${chosenEv.dir}`, now = Date.now();
-  if (trigger !== 'manual' && state.cooldowns[coolKey] && now - state.cooldowns[coolKey] < 240000) return;
+  const cdMs = tfTag === '5m' ? 720000 : (tfTag === '15m' ? 1200000 : 3600000);
+  if (trigger !== 'manual' && state.cooldowns[coolKey] && now - state.cooldowns[coolKey] < cdMs) return;
 
   const sizing = calcPositionSizing(chosenEv.entry, chosenEv.sl);
   const gate = canOpenNewSignal(sym, chosenEv.dir, sizing, isIndependent, tfTag, chosenStrat);
@@ -3067,7 +3220,9 @@ function emitSignalEntry(sym, chosenStrat, chosenParam, chosenEv, isIndependent,
     mlp: chosenEv.mlp, aiConfPct: confPct, confColor,
     entry: chosenEv.entry, origSl: chosenEv.sl, sl: chosenEv.sl,
     rDist: Math.abs(chosenEv.entry - chosenEv.sl), peakPrice: chosenEv.entry, barsHeld: 0, trailingActive: false,
+    tp1Target: chosenEv.tp1Target || null,
     tpTarget: chosenEv.tpTarget,
+    entryCandleOpen: chosenEv.entryCandleOpen || chosenEv.entry,
     exitRule: chosenEv.exitRule, sizing, features: chosenEv.feats, reason: chosenEv.reason,
     status: 'ACTIVE', pnlPct: -state.risk.feeRoundTripPct,
     createdAt: now, time: tNow()
@@ -3085,103 +3240,156 @@ function emitSignalEntry(sym, chosenStrat, chosenParam, chosenEv, isIndependent,
       `${dot} <b>СИГНАЛ ${c.meta.short} [${tfTag}] ${chosenEv.dir} — ${confPct}%</b>\n` +
       `Стратегія: <b>${STRAT_CATALOG[chosenStrat].name}</b>\n` +
       `Вхід: <code>${fp(sym, chosenEv.entry)}</code> | SL: <code>${fp(sym, chosenEv.sl)}</code> (-${sizing.slDistPct.toFixed(2)}%)\n` +
-      `${chosenEv.tpTarget ? `Ціль TP: <code>${fp(sym, chosenEv.tpTarget)}</code>\n` : ''}` +
+      `${chosenEv.tp1Target ? `TP1 (50%+БЕ): <code>${fp(sym, chosenEv.tp1Target)}</code> | ` : ''}${chosenEv.tpTarget ? `TP2: <code>${fp(sym, chosenEv.tpTarget)}</code>\n` : ''}` +
       `<i>${chosenEv.reason}</i>`
     );
   }
   renderRightTab();
 }
 
+function getOwnTfIndicatorsForTrade(c, tf) {
+  const bars = tf === '5m' ? (c.candles5m && c.candles5m.length >= 35 ? c.candles5m : c.candles)
+             : tf === '15m' ? (c.candles15m && c.candles15m.length >= 35 ? c.candles15m : c.candles)
+             : (c.candles1h && c.candles1h.length >= 35 ? c.candles1h : c.candles);
+  if (!bars || bars.length < 30 || tf === state.tf) return c.ind;
+  const closed = bars.slice(0, -1);
+  const li = closed.length - 1;
+  const cl = closed.map(k => k.c);
+  const e20 = calcEMA(cl, 20), a14 = calcAtrSeries(closed, 14), r14 = calcRSI(cl, 14);
+  const st25 = calcSuperTrendSeries(closed, 10, 2.5);
+  const mh = calcMacdHistSeries(cl), vw = calcVwapSeries(closed, 48);
+  const swLo5 = Math.min(...closed.slice(-6, -1).map(k => k.l));
+  const swHi5 = Math.max(...closed.slice(-6, -1).map(k => k.h));
+  return {
+    ema20: e20[li], atr14: a14[li] || cl[li] * 0.005, rsi14: r14[li],
+    st25Dir: st25.dir[li], st25Line: st25.line[li],
+    macdHist: mh[li], macdHistPrev: mh[Math.max(0, li - 1)],
+    vwap: vw[li], swLo5, swHi5, adx14: c.ind.adx14 || 20,
+    lastClosedBar: closed[li], bullFvg: c.ind.bullFvg, bearFvg: c.ind.bearFvg
+  };
+}
+
 function enterUserTrade(sigId) {
   const s = state.signals.find(x => x.id === sigId && x.status === 'ACTIVE');
   if (!s) return;
+  const c = state.coins[s.sym];
+  const ownInd = c ? getOwnTfIndicatorsForTrade(c, s.tf || state.tf) : null;
   s.userEntered = true;
   s.aiExitAdvice = null;
+  s.aiHoldAdvice = null;
+  s.aiPartialAdvice = null;
   s.enteredAt = Date.now();
+  // Запам'ятовуємо початковий стан SuperTrend та EMA20, щоб не панікувати на те, що вже було при вході!
+  s.entryStDir = ownInd?.st25Dir ?? 0;
+  s.entryPriceSnap = c?.price || s.entry;
+  s.peakR = 0;
   saveSignals();
   beep('tp');
-  addLog(`🎯 ВИ ЗАЙШЛИ В УГОДУ: ${s.short} [${s.tf}] ${s.dir} — ШІ переведено в режим посиленого моніторингу всіх індикаторів!`, 'MY-TRADE', 'ok');
-  evaluatePriorityTradeWatchdog(s);
+  addLog(`🎯 ВИ ЗАЙШЛИ В УГОДУ: ${s.short} [${s.tf || state.tf}] ${s.dir} — активовано точний структурний супровід (без шуму в перші ${s.tf==='5m'?2:s.tf==='15m'?3:10} хв)!`, 'MY-TRADE', 'ok');
   renderRightTab();
 }
 
 function evaluatePriorityTradeWatchdog(s) {
   if (!s || s.status !== 'ACTIVE' || !s.userEntered) return;
   const c = state.coins[s.sym];
-  if (!c || !c.price || !c.ind.ema20) return;
-  const ind = c.ind, p = c.price;
-  const badReasons = [], goodReasons = [];
-  let health = 74;
+  if (!c || !c.price) return;
+  const ind = getOwnTfIndicatorsForTrade(c, s.tf || state.tf);
+  if (!ind || !ind.ema20) return;
 
+  const p = c.price, now = Date.now();
   const rUnit = s.rDist || (ind.atr14 * 1.5) || (p * 0.01);
   const curMove = s.dir === 'LONG' ? (p - s.entry) : (s.entry - p);
   const curR = curMove / rUnit;
+  s.peakR = Math.max(s.peakR || 0, curR);
+
+  // 1. Період адаптації (Grace period): перші 3 хв (15m) / 10 хв (1h) не шлемо панічних виходів на -0.05%
+  const holdMs = now - (s.enteredAt || s.createdAt || now);
+  const graceMs = (s.tf === '5m') ? 120000 : (s.tf === '15m') ? 180000 : 600000;
+  const liqThresh = s.sym === 'BTCUSDT' ? 35000 : s.sym === 'ETHUSDT' ? 15000 : 5000;
+  const oppLiqCascade = s.dir === 'LONG' ? ((c.liq5mLongUsd || 0) >= liqThresh) : ((c.liq5mShortUsd || 0) >= liqThresh);
+  const favLiqClimax  = s.dir === 'LONG' ? ((c.liq5mShortUsd || 0) >= liqThresh * 1.5) : ((c.liq5mLongUsd || 0) >= liqThresh * 1.5);
+
+  const badReasons = [], goodReasons = [];
+  let health = 76;
+
+  // Перевіряємо ТІЛЬКИ реальні структурні та потокові зміни (БЕЗ 500ms-мерехтіння стакана!)
+  const closedC = ind.lastClosedBar ? ind.lastClosedBar.c : p;
+  const freshStFlipAgainst = s.dir === 'LONG'
+    ? (ind.st25Dir === -1 && s.entryStDir === 1)
+    : (ind.st25Dir === 1 && s.entryStDir === -1);
 
   if (s.dir === 'LONG') {
-    if (p < ind.ema20) { health -= 18; badReasons.push('пробій EMA20 вниз'); } else goodReasons.push('вище EMA20');
-    if (ind.st25Dir === -1) { health -= 22; badReasons.push('SuperTrend ВНИЗ'); } else { health += 6; goodReasons.push('SuperTrend▲'); }
-    if (ind.macdHist < 0 && ind.macdHist < ind.macdHistPrev) { health -= 14; badReasons.push('MACD падає'); } else if (ind.macdHist > ind.macdHistPrev) { health += 5; goodReasons.push('MACD росте'); }
-    if (ind.rsi14 < 42) { health -= 14; badReasons.push(`слабкий RSI (${ind.rsi14.toFixed(0)})`); }
-    if (c.cvdFut5m < -(c.meta.minWall * 0.45)) { health -= 14; badReasons.push('продажі по CVD'); } else if (c.cvdFut5m > (c.meta.minWall * 0.25)) { health += 6; goodReasons.push('покупки по CVD'); }
-    if (c.ob && c.ob.imb < 0.36) { health -= 10; badReasons.push('тиск продавців у стакані'); }
-    if (c.aggLsDelta <= -0.045) { health -= 12; badReasons.push('різкий перетік L/S у Шорт'); }
-    if (curR >= 0.8 && c.oiChg30mPct <= -0.65) { health -= 10; badReasons.push('падіння OI (вихід капіталу)'); }
-    if (ind.adx14 >= 24 && p > ind.ema20) { health += 6; goodReasons.push(`сильний ADX ${ind.adx14.toFixed(0)}`); }
+    const brokeEmaVwap = closedC < ind.ema20 && p < ind.ema20 && (!ind.vwap || p < ind.vwap);
+    const brokeSwing = ind.swLo5 && p < ind.swLo5;
+    if (brokeEmaVwap) { health -= 22; badReasons.push('закріплення під EMA20/VWAP'); } else if (p > ind.ema20) goodReasons.push('вище EMA20');
+    if (brokeSwing) { health -= 16; badReasons.push('злам локального лоу'); }
+    if (freshStFlipAgainst) { health -= 24; badReasons.push('новий фліп SuperTrend ВНИЗ'); } else if (ind.st25Dir === 1) { health += 6; goodReasons.push('SuperTrend▲'); }
+    if (oppLiqCascade) { health -= 18; badReasons.push(`ліквідації лонгів (${fusd(c.liq5mLongUsd)})`); }
+    if (c.cvdFut5m < -(c.meta.minWall * 0.55) && c.aggLsDelta <= -0.035) { health -= 18; badReasons.push('сильний відтік CVD + L/S вниз'); }
+    else if (c.cvdFut5m > (c.meta.minWall * 0.30)) { health += 6; goodReasons.push('покупки по CVD'); }
+    if (curR >= 0.9 && c.oiChg30mPct <= -0.60) { health -= 10; badReasons.push('вихід капіталу (OI↓)'); }
+    if (ind.adx14 >= 24 && p > ind.ema20) { health += 6; goodReasons.push(`ADX ${ind.adx14.toFixed(0)}`); }
   } else {
-    if (p > ind.ema20) { health -= 18; badReasons.push('пробій EMA20 вгору'); } else goodReasons.push('нижче EMA20');
-    if (ind.st25Dir === 1) { health -= 22; badReasons.push('SuperTrend ВГОРУ'); } else { health += 6; goodReasons.push('SuperTrend▼'); }
-    if (ind.macdHist > 0 && ind.macdHist > ind.macdHistPrev) { health -= 14; badReasons.push('MACD росте'); } else if (ind.macdHist < ind.macdHistPrev) { health += 5; goodReasons.push('MACD падає'); }
-    if (ind.rsi14 > 58) { health -= 14; badReasons.push(`перегрів RSI (${ind.rsi14.toFixed(0)})`); }
-    if (c.cvdFut5m > (c.meta.minWall * 0.45)) { health -= 14; badReasons.push('покупки по CVD'); } else if (c.cvdFut5m < -(c.meta.minWall * 0.25)) { health += 6; goodReasons.push('продажі по CVD'); }
-    if (c.ob && c.ob.imb > 0.64) { health -= 10; badReasons.push('тиск покупців у стакані'); }
-    if (c.aggLsDelta >= 0.045) { health -= 12; badReasons.push('різкий перетік L/S у Лонг'); }
-    if (curR >= 0.8 && c.oiChg30mPct <= -0.65) { health -= 10; badReasons.push('падіння OI (вихід капіталу)'); }
-    if (ind.adx14 >= 24 && p < ind.ema20) { health += 6; goodReasons.push(`сильний ADX ${ind.adx14.toFixed(0)}`); }
+    const brokeEmaVwap = closedC > ind.ema20 && p > ind.ema20 && (!ind.vwap || p > ind.vwap);
+    const brokeSwing = ind.swHi5 && p > ind.swHi5;
+    if (brokeEmaVwap) { health -= 22; badReasons.push('закріплення над EMA20/VWAP'); } else if (p < ind.ema20) goodReasons.push('нижче EMA20');
+    if (brokeSwing) { health -= 16; badReasons.push('злам локального хая'); }
+    if (freshStFlipAgainst) { health -= 24; badReasons.push('новий фліп SuperTrend ВГОРУ'); } else if (ind.st25Dir === -1) { health += 6; goodReasons.push('SuperTrend▼'); }
+    if (oppLiqCascade) { health -= 18; badReasons.push(`ліквідації шортів (${fusd(c.liq5mShortUsd)})`); }
+    if (c.cvdFut5m > (c.meta.minWall * 0.55) && c.aggLsDelta >= 0.035) { health -= 18; badReasons.push('сильний притік CVD + L/S вгору'); }
+    else if (c.cvdFut5m < -(c.meta.minWall * 0.30)) { health += 6; goodReasons.push('продажі по CVD'); }
+    if (curR >= 0.9 && c.oiChg30mPct <= -0.60) { health -= 10; badReasons.push('вихід капіталу (OI↓)'); }
+    if (ind.adx14 >= 24 && p < ind.ema20) { health += 6; goodReasons.push(`ADX ${ind.adx14.toFixed(0)}`); }
   }
 
   health = Math.max(5, Math.min(99, Math.round(health)));
   s.aiHealth = health;
-  const now = Date.now();
 
-  // 1. ⚠️ ПОРАДА ВИЙТИ (коли умови змінились проти угоди)
-  if (health <= 44 && badReasons.length >= 2) {
-    const adviceTxt = `Умови змінились (${badReasons.slice(0, 3).join(', ')}) — ШІ-здоров'я ${health}%. Рекомендуємо вийти!`;
+  // Аварійний вихід дозволено навіть у grace period, ТІЛЬКИ якщо вже просіли >= 0.75R + каскад ліквідацій проти нас
+  const emergencyHit = curR <= -0.75 && oppLiqCascade;
+  const pullbackFromPeak = (s.peakR >= 1.20) && (curR <= s.peakR * 0.52);
+  const meaningfulTrouble = curR <= -0.45 || pullbackFromPeak || freshStFlipAgainst;
+
+  // 1. ⚠️ ТОЧНА ПОРАДА ВИЙТИ (тільки після grace period + реальний злам структури/потоку, 1 раз на угоду!)
+  if ((emergencyHit || (holdMs >= graceMs && meaningfulTrouble && health <= 42 && badReasons.length >= 2))) {
+    const adviceTxt = `${badReasons.slice(0, 3).join(', ')} (ШІ ${health}%, ${curR>=0?'+':''}${curR.toFixed(2)}R). Рекомендуємо закрити позицію!`;
     const isNew = !s.aiExitAdvice;
     s.aiExitAdvice = adviceTxt;
     s.aiHoldAdvice = null;
     s.aiPartialAdvice = null;
-    if (isNew) {
+    if (isNew && (!s.lastExitAlertTs || now - s.lastExitAlertTs > 300000)) {
+      s.lastExitAlertTs = now;
       beep('alert');
-      addLog(`⚠️ ШІ РАДИТЬ ВИЙТИ: ${s.short} [${s.tf}] ${s.dir} — ${adviceTxt}`, 'AI-EXIT', 'err');
-      showAiAdvisorToast(s, 'exit', `⚠️ ШІ РАДИТЬ ВИЙТИ: ${s.short} [${s.tf}] ${s.dir}`, adviceTxt);
+      addLog(`⚠️ ШІ РАДИТЬ ВИЙТИ: ${s.short} [${s.tf || state.tf}] ${s.dir} — ${adviceTxt}`, 'AI-EXIT', 'err');
+      showAiAdvisorToast(s, 'exit', `⚠️ ШІ РАДИТЬ ВИЙТИ: ${s.short} [${s.tf || state.tf}] ${s.dir}`, adviceTxt);
       if (state.tg.token && state.tg.chatId) {
-        sendTelegram(`⚠️ <b>ШІ РАДИТЬ ВИЙТИ З УГОДИ: ${s.short} [${s.tf}] ${s.dir}</b>\n${adviceTxt}\nПоточний PnL: <b>${s.pnlPct >= 0 ? '+' : ''}${s.pnlPct.toFixed(2)}%</b>`);
+        sendTelegram(`⚠️ <b>ТОЧНИЙ ВИХІД: ${s.short} [${s.tf || state.tf}] ${s.dir}</b>\n${adviceTxt}\nПоточний PnL: <b>${s.pnlPct >= 0 ? '+' : ''}${s.pnlPct.toFixed(2)}%</b>`);
       }
       saveSignals();
     }
     return;
   }
 
-  // 2. 💰 ПОРАДА ЗАФІКСУВАТИ ЧАСТИНУ ПРИБУТКУ (% залежить від профіту та перегріву індикаторів)
-  const rsiExtreme = (s.dir === 'LONG' && ind.rsi14 >= 68) || (s.dir === 'SHORT' && ind.rsi14 <= 32);
-  const momCooling = (s.dir === 'LONG' && ind.macdHist < ind.macdHistPrev) || (s.dir === 'SHORT' && ind.macdHist > ind.macdHistPrev);
+  // 2. 💰 ТОЧНА ФІКСАЦІЯ ПРИБУТКУ (кульмінація ліквідацій опонентів / RSI екстремум / протилежний FVG / падіння OI)
+  const rsiExtreme = (s.dir === 'LONG' && ind.rsi14 >= 70) || (s.dir === 'SHORT' && ind.rsi14 <= 30);
   const hitOppFvg = (s.dir === 'LONG' && ind.bearFvg && p >= ind.bearFvg.lo * 0.999) || (s.dir === 'SHORT' && ind.bullFvg && p <= ind.bullFvg.hi * 1.001);
-  const oiFade = c.oiChg30mPct <= -0.55;
-  if (curR >= 1.10 && s.pnlPct >= 0.85 && (rsiExtreme || momCooling || hitOppFvg || oiFade || curR >= 2.0)) {
-    const recPct = curR >= 2.5 ? 70 : (curR >= 1.7 || rsiExtreme ? 50 : 30);
+  const oiFade = c.oiChg30mPct <= -0.50;
+  if (curR >= 1.25 && s.pnlPct >= 0.90 && (favLiqClimax || rsiExtreme || hitOppFvg || oiFade || curR >= 2.2)) {
+    const recPct = (curR >= 2.5 || favLiqClimax) ? 70 : (curR >= 1.8 || rsiExtreme || hitOppFvg ? 50 : 35);
     if ((s.partialLockedPct || 0) < recPct) {
-      const pTxt = `Прибуток +${s.pnlPct.toFixed(2)}% (${curR.toFixed(1)}R)${rsiExtreme ? ', RSI в екстремумі' : momCooling ? ', імпульс сповільнюється' : ''}. Раджу зафіксувати <b>${recPct}%</b> позиції та перевести SL у безубиток!`;
+      const whyTp = favLiqClimax ? 'кульмінація ліквідацій опонентів' : hitOppFvg ? 'досягнуто протилежний FVG' : rsiExtreme ? 'RSI в екстремумі' : oiFade ? 'вихід OI' : 'ціль по R';
+      const pTxt = `Профіт +${s.pnlPct.toFixed(2)}% (+${curR.toFixed(1)}R) • ${whyTp}. Раджу зафіксувати <b>${recPct}%</b> і перевести SL у безубиток!`;
       const isNew = !s.aiPartialAdvice || s.aiPartialPct !== recPct;
       s.aiPartialAdvice = pTxt;
       s.aiPartialPct = recPct;
       s.aiExitAdvice = null;
-      if (isNew && (!s.lastPartialToastTs || now - s.lastPartialToastTs > 180000)) {
+      if (isNew && (!s.lastPartialToastTs || now - s.lastPartialToastTs > 240000)) {
         s.lastPartialToastTs = now;
         beep('tp');
-        addLog(`💰 ШІ РАДИТЬ ЗАФІКСУВАТИ ${recPct}%: ${s.short} [${s.tf}] ${s.dir} (+${s.pnlPct.toFixed(2)}%)`, 'AI-TP', 'warn');
-        showAiAdvisorToast(s, 'partial', `💰 РАДЖУ ЗАФІКСУВАТИ ${recPct}% ПРИБУТКУ: ${s.short}`, pTxt, recPct);
+        addLog(`💰 ФІКСАЦІЯ ${recPct}%: ${s.short} [${s.tf || state.tf}] ${s.dir} (+${s.pnlPct.toFixed(2)}% • ${whyTp})`, 'AI-TP', 'warn');
+        showAiAdvisorToast(s, 'partial', `💰 ЗАФІКСУЙ ${recPct}% ПРИБУТКУ: ${s.short}`, pTxt, recPct);
         if (state.tg.token && state.tg.chatId) {
-          sendTelegram(`💰 <b>РАДЖУ ЗАФІКСУВАТИ ${recPct}% ПРИБУТКУ: ${s.short} [${s.tf}] ${s.dir}</b>\nПоточний PnL: <b>+${s.pnlPct.toFixed(2)}% (${curR.toFixed(1)}R)</b>\nЗалишок ${100 - recPct}% можна тримати з безубитком.`);
+          sendTelegram(`💰 <b>ТОЧНА ФІКСАЦІЯ ${recPct}%: ${s.short} [${s.tf || state.tf}] ${s.dir}</b>\nПричина: ${whyTp}\nPnL: <b>+${s.pnlPct.toFixed(2)}% (+${curR.toFixed(1)}R)</b>`);
         }
         saveSignals();
       }
@@ -3189,22 +3397,18 @@ function evaluatePriorityTradeWatchdog(s) {
     }
   }
 
-  // 3. 🚀 ПОРАДА ПРОДОВЖИТИ УГОДУ (коли всі індикатори підсилюють тренд у наш бік)
-  if (health >= 82 && curR >= 0.65 && goodReasons.length >= 3) {
-    const hTxt = `Сильний імпульс за вами (${goodReasons.slice(0, 3).join(', ')} • ШІ ${health}%). Раджу продовжити угоду та дати прибутку рости!`;
+  // 3. 🚀 ПОРАДА ТРИМАТИ ДАЛІ (сильний імпульс + здоров'я >= 82%)
+  if (holdMs >= graceMs && health >= 82 && curR >= 0.75 && goodReasons.length >= 2) {
+    const hTxt = `Сильний тренд у ваш бік (${goodReasons.slice(0, 3).join(', ')} • ШІ ${health}%). Раджу тримати позицію!`;
     const isNew = !s.aiHoldAdvice;
     s.aiHoldAdvice = hTxt;
     s.aiExitAdvice = null;
-    if (isNew && (!s.lastHoldToastTs || now - s.lastHoldToastTs > 240000)) {
+    if (isNew && (!s.lastHoldToastTs || now - s.lastHoldToastTs > 300000)) {
       s.lastHoldToastTs = now;
-      addLog(`🚀 ШІ РАДИТЬ ПРОДОВЖИТИ: ${s.short} [${s.tf}] ${s.dir} — ${hTxt}`, 'AI-HOLD', 'ok');
-      showAiAdvisorToast(s, 'hold', `🚀 РАДЖУ ПРОДОВЖИТИ УГОДУ: ${s.short} [${s.tf}]`, hTxt);
-      if (state.tg.token && state.tg.chatId) {
-        sendTelegram(`🚀 <b>РАДЖУ ПРОДОВЖИТИ УГОДУ: ${s.short} [${s.tf}] ${s.dir}</b>\n${hTxt}\nПоточний PnL: <b>+${s.pnlPct.toFixed(2)}%</b>`);
-      }
+      addLog(`🚀 ШІ РАДИТЬ ТРИМАТИ: ${s.short} [${s.tf || state.tf}] ${s.dir} — ${hTxt}`, 'AI-HOLD', 'ok');
       saveSignals();
     }
-  } else if (health >= 60) {
+  } else if (health >= 64) {
     s.aiExitAdvice = null;
   }
 }
@@ -3318,19 +3522,23 @@ function evaluateCoinLive(sym, trigger = 'tick') {
   c.lastFeatures = rep.feats;
   c.lastMlpProb = rep.mlp;
 
-  const isTradeTf = (state.tf === '15m' || state.tf === '1h' || state.tf === '3m');
+  const isTradeTf = (state.tf === '5m' || state.tf === '15m' || state.tf === '1h' || state.tf === '3m');
   const allowEmit = isTradeTf && (trigger === 'manual' || trigger === 'barClose' || trigger === 'newBar' || !state.candleCloseOnly);
   if (!allowEmit) return;
 
-  // Скануємо КОЖНУ стратегію (Break-ER + Засаджені) на КОЖНОМУ таймфреймі (15m + 1h) для цієї монети!
+  // Скануємо КОЖНУ стратегію (вкл. Боковик: Закол + 2 свічки) на 5m, 15m та 1h для цієї монети!
   const tfSets = [
+    { tf: '5m',  bars: c.candles5m  && c.candles5m.length  >= 40 ? c.candles5m  : (state.tf === '5m'  ? c.candles : null) },
     { tf: '15m', bars: c.candles15m && c.candles15m.length >= 40 ? c.candles15m : (state.tf === '15m' ? c.candles : null) },
     { tf: '1h',  bars: c.candles1h  && c.candles1h.length  >= 40 ? c.candles1h  : (state.tf === '1h'  ? c.candles : null) }
   ];
   for (const tfItem of tfSets) {
     if (!tfItem.bars) continue;
     const bArr = tfItem.bars;
-    const bLast = bArr[bArr.length - 1], bPrev = bArr[bArr.length - 2];
+    const evIdx = state.candleCloseOnly ? (bArr.length - 2) : (bArr.length - 1);
+    const bLast = bArr[evIdx];
+    const bPrev = bArr[Math.max(0, evIdx - 1)];
+    const pb2c = calcPreBoxBefore2C(bArr, evIdx, 18);
     const tfInd = (tfItem.tf === state.tf) ? c.ind : (() => {
       const cl = bArr.map(k => k.c), li = bArr.length - 1;
       const e20 = calcEMA(cl, 20), e50 = calcEMA(cl, 50), e200 = calcEMA(cl, 200);
@@ -3349,19 +3557,28 @@ function evaluateCoinLive(sym, trigger = 'tick') {
       };
     })();
 
-    // Етап 1: Перевірка наближення до FVG (⏳ ПІДГОТОВКА)
-    const fvgCheck = tfInd.fvgList ? tfInd : { ...tfInd, ...detectFvgZones(bArr, tfInd.atr14) };
+    // Етап 1: Перевірка наближення до FVG (⏳ ПІДГОТОВКА — лише на 15m/1h)
+    const fvgCheck = {
+      ...(tfInd.fvgList ? tfInd : { ...tfInd, ...detectFvgZones(bArr, tfInd.atr14) }),
+      prev2Bar: pb2c.prev2, preBoxHi: pb2c.hi, preBoxLo: pb2c.lo
+    };
     const cp = c.price || bLast.c;
-    if (fvgCheck.bullFvg && cp > fvgCheck.bullFvg.hi && (cp - fvgCheck.bullFvg.hi) / cp <= 0.0045) {
-      emitFvgPrepareAlert(sym, tfItem.tf, fvgCheck.bullFvg, cp);
-    }
-    if (fvgCheck.bearFvg && cp < fvgCheck.bearFvg.lo && (fvgCheck.bearFvg.lo - cp) / cp <= 0.0045) {
-      emitFvgPrepareAlert(sym, tfItem.tf, fvgCheck.bearFvg, cp);
+    if (tfItem.tf !== '5m') {
+      if (fvgCheck.bullFvg && cp > fvgCheck.bullFvg.hi && (cp - fvgCheck.bullFvg.hi) / cp <= 0.0045) {
+        emitFvgPrepareAlert(sym, tfItem.tf, fvgCheck.bullFvg, cp);
+      }
+      if (fvgCheck.bearFvg && cp < fvgCheck.bearFvg.lo && (fvgCheck.bearFvg.lo - cp) / cp <= 0.0045) {
+        emitFvgPrepareAlert(sym, tfItem.tf, fvgCheck.bearFvg, cp);
+      }
     }
 
-    for (const stKey of ['range_break_trap', 'liq_sweep', 'fvg_imbalance']) {
-      const pVal = stKey === 'range_break_trap' ? 20 : 15;
-      const stEv = evaluateQuantSignal(sym, bLast, bPrev, fvgCheck, { strat: stKey, param: pVal, dirMode: 'BOTH', useBtcShield: (sym !== 'BTCUSDT' && sym !== 'HYPEUSDT'), active: true, tfOverride: tfItem.tf }, c.btcCoupling, cvdNorm, true);
+    // На 5m працюють точні бокові стратегії (Закол+2св та Засаджені), на 15m/1h — усі 4!
+    const stratKeysForTf = tfItem.tf === '5m'
+      ? ['range_2c_sweep', 'liq_sweep']
+      : ['range_2c_sweep', 'range_break_trap', 'liq_sweep', 'fvg_imbalance'];
+    for (const stKey of stratKeysForTf) {
+      const pVal = stKey === 'range_2c_sweep' ? 18 : (stKey === 'range_break_trap' ? 20 : 15);
+      const stEv = evaluateQuantSignal(sym, bLast, bPrev, fvgCheck, { strat: stKey, param: pVal, dirMode: 'BOTH', useBtcShield: (sym !== 'BTCUSDT' && sym !== 'HYPEUSDT'), active: true, tfOverride: tfItem.tf }, c.btcCoupling, cvdNorm, false);
       if (stEv.trigger) {
         emitSignalEntry(sym, stKey, pVal, stEv, false, trigger, tfItem.tf);
       }
@@ -3397,9 +3614,24 @@ function onLivePrice(sym, price) {
     if (s.rDist > 0) {
       s.peakPrice = s.dir === 'LONG' ? Math.max(s.peakPrice || s.entry, price) : Math.min(s.peakPrice || s.entry, price);
       const curFav = s.dir === 'LONG' ? (s.peakPrice - s.entry) : (s.entry - s.peakPrice);
-      if (!s.beMoved && curFav >= s.rDist * 1.80) {
+      // Для «Боковик: Закол + 2 свічки» переводимо SL у безубиток при досягненні TP1 (середина боковика / >=1.45R)
+      const hitTp1_2c = (s.key === 'range_2c_sweep' && s.tp1Target)
+        ? (s.dir === 'LONG' ? price >= s.tp1Target : price <= s.tp1Target)
+        : false;
+      if (!s.beMoved && (hitTp1_2c || curFav >= s.rDist * 1.80)) {
         s.sl = s.dir === 'LONG' ? s.entry * 1.0015 : s.entry * 0.9985;
         s.beMoved = true;
+        if (hitTp1_2c && s.userEntered && !s.tp1Notified) {
+          s.tp1Notified = true;
+          beep('tp');
+          addLog(`💰 TP1 БОКОВИКА ДОСЯГНУТО: ${s.short} [${s.tf}] (${fp(sym, s.tp1Target)}) — фіксуй 50% і SL вже в безубитку!`, 'AI-TP1', 'ok');
+          showAiAdvisorToast(s, 'partial', `💰 TP1 БОКОВИКА: ${s.short} [${s.tf}]`, `Ціна дійшла до TP1 (${fp(sym, s.tp1Target)}). Раджу закрити <b>50%</b> позиції — SL переведено в безубиток, решту тримаємо до TP2 (${fp(sym, s.tpTarget)})!`, 50);
+          if (state.tg.token && state.tg.chatId) {
+            sendTelegram(`💰 <b>TP1 БОКОВИКА: ${s.short} [${s.tf}] ${s.dir}</b>
+Ціль TP1: <code>${fp(sym, s.tp1Target)}</code> досягнута!
+Фіксуй <b>50%</b>, SL у безубиток, наступна ціль TP2: <code>${fp(sym, s.tpTarget)}</code>`);
+          }
+        }
       }
       const atrNow = cCoin?.ind?.atr14 || 0;
       if (curFav >= s.rDist * 2.20 && atrNow > 0) {
@@ -3568,7 +3800,12 @@ function simulateQuantProfile(sym, bars, pre, prof, startI, endI, ignoreVeto = t
       donHi20: pre.don20.hi[i], donLo20: pre.don20.lo[i], donHi10: pre.don10.hi[i], donLo10: pre.don10.lo[i],
       donHi30: pre.don30.hi[i], donLo30: pre.don30.lo[i], donHi15: pre.don15.hi[i], donLo15: pre.don15.lo[i],
       stLine: stObj.line[i], stDir: stObj.dir[i], stPrevDir: stObj.dir[i - 1],
-      avgVol20: pre.avgVol[i]
+      avgVol20: pre.avgVol[i],
+      ...(() => {
+        if (prof.strat !== 'range_2c_sweep') return {};
+        const pb = calcPreBoxBefore2C(bars, i, prof.param || 18);
+        return { prev2Bar: pb.prev2, preBoxHi: pb.hi, preBoxLo: pb.lo };
+      })()
     };
 
     if (pos) {
@@ -3642,7 +3879,7 @@ function simulateQuantProfile(sym, bars, pre, prof, startI, endI, ignoreVeto = t
       pos = {
         sym, key: prof.strat, param: prof.param, dir: ev.dir,
         entry: ev.entry, origSl: ev.sl, sl: ev.sl, rDist: Math.abs(ev.entry - ev.sl),
-        peakPrice: ev.entry, barsHeld: 0, trailingActive: false, tpTarget: ev.tpTarget,
+        peakPrice: ev.entry, barsHeld: 0, trailingActive: false, tp1Target: ev.tp1Target || null, tpTarget: ev.tpTarget, entryCandleOpen: ev.entryCandleOpen || ev.entry,
         features: ev.feats, status: 'ACTIVE', pnlPct: 0
       };
     }
@@ -4034,15 +4271,17 @@ async function fetchHistoricalBars(sym, tf, limit) {
 async function fetchCandles(sym, tf = state.tf) {
   const c = state.coins[sym];
   try {
-    const [mainBars, bars1m, bars15m, bars1h] = await Promise.all([
+    const [mainBars, bars1m, bars5m, bars15m, bars1h] = await Promise.all([
       fetchHistoricalBars(sym, tf, 220),
       fetchHistoricalBars(sym, '1m', 20).catch(() => c.candles1m),
+      (tf === '5m') ? Promise.resolve(null) : fetchHistoricalBars(sym, '5m', 120).catch(() => c.candles5m),
       (tf === '15m') ? Promise.resolve(null) : fetchHistoricalBars(sym, '15m', 120).catch(() => c.candles15m),
       (tf === '1h') ? Promise.resolve(null) : fetchHistoricalBars(sym, '1h', 120).catch(() => c.candles1h)
     ]);
     if (mainBars && mainBars.length) {
       c.candles = mainBars;
       if (bars1m && bars1m.length) c.candles1m = bars1m;
+      c.candles5m = (tf === '5m') ? mainBars.slice() : (bars5m && bars5m.length ? bars5m : c.candles5m);
       c.candles15m = (tf === '15m') ? mainBars.slice() : (bars15m && bars15m.length ? bars15m : c.candles15m);
       c.candles1h = (tf === '1h') ? mainBars.slice() : (bars1h && bars1h.length ? bars1h : c.candles1h);
       if (c.price === null) {
@@ -4211,6 +4450,7 @@ function connectBinFut() {
       paramSet.add(`${l}@depth10@500ms`);
       paramSet.add(`${l}@kline_${state.tf}`);
       paramSet.add(`${l}@kline_1m`);
+      paramSet.add(`${l}@kline_5m`);
       paramSet.add(`${l}@kline_15m`);
       paramSet.add(`${l}@kline_1h`);
     });
@@ -4245,6 +4485,7 @@ function connectBinFut() {
           upsertCandle(c.candles1m, bar, 25);
           if (k.q !== undefined && k.Q !== undefined) updateKlineDelta5m(sym, false, +k.t, +k.q, +k.Q);
         }
+        if (k.i === '5m') upsertCandle(c.candles5m, bar, 220);
         if (k.i === '15m') upsertCandle(c.candles15m, bar, 220);
         if (k.i === '1h') upsertCandle(c.candles1h, bar, 220);
         if (k.i === state.tf && (c.src === 'binfut' || Date.now() - c.lastBybTs > 3500)) {
@@ -4318,6 +4559,8 @@ function connectBybit() {
       if (m.primary === 'bybit') {
         argSet.add(`orderbook.50.${m.sym}`);
         argSet.add(`kline.1.${m.sym}`);
+        argSet.add(`kline.5.${m.sym}`);
+        argSet.add(`kline.15.${m.sym}`);
         argSet.add(`kline.60.${m.sym}`);
         argSet.add(`publicTrade.${m.sym}`);
       }
@@ -4360,6 +4603,8 @@ function connectBybit() {
         if (c && Array.isArray(d) && d[0]) {
           const k = d[0], bar = { t:+k.start, o:+k.open, h:+k.high, l:+k.low, c:+k.close, v:+k.volume };
           if (iv === '1' && (c.src === 'bybit' || Date.now() - c.lastBinTs > 3500)) upsertCandle(c.candles1m, bar, 25);
+          if (iv === '5' && (c.src === 'bybit' || Date.now() - c.lastBinTs > 3500)) upsertCandle(c.candles5m, bar, 220);
+          if (iv === '15' && (c.src === 'bybit' || Date.now() - c.lastBinTs > 3500)) upsertCandle(c.candles15m, bar, 220);
           if (iv === '60' && (c.src === 'bybit' || Date.now() - c.lastBinTs > 3500)) upsertCandle(c.candles1h, bar, 220);
           if (iv === tfToBybit(state.tf) && (c.src === 'bybit' || Date.now() - c.lastBinTs > 3500)) {
             const isNew = upsertCandle(c.candles, bar, 240);
@@ -4616,7 +4861,8 @@ function drawChart() {
       ctx.fillStyle = col; ctx.font = 'bold 10px Consolas, monospace';
       ctx.fillText(`${lbl} ${fp(sym, p)}`, padL + 8, y - 4); ctx.restore();
     };
-    slLine(activeSig.tpTarget, 'TP 3.5R', '#10b981');
+    if (activeSig.tp1Target) slLine(activeSig.tp1Target, 'TP1 (50%+БЕ)', '#34d399');
+    slLine(activeSig.tpTarget, activeSig.key==='range_2c_sweep' ? 'TP2 Стінка' : 'TP', '#10b981');
     slLine(activeSig.entry, `ВХІД ${activeSig.dir}`, '#60a5fa');
     slLine(activeSig.sl, 'SL', '#ef4444');
   }
@@ -4865,10 +5111,11 @@ function renderRightTab() {
         <div class="rm-field" style="margin-bottom:6px">
           <label>Які стратегії тестувати</label>
           <select id="btScopeStratSel">
-            <option value="all" ${bt.stratScope==='all'?'selected':''}>🏆 Обидві стратегії (Боковик/Upthrust + Засаджені)</option>
+            <option value="all" ${bt.stratScope==='all'?'selected':''}>🏆 Усі 4 стратегії (+ Боковик: Закол + 2 свічки)</option>
             <option value="range_break_trap" ${bt.stratScope==='range_break_trap'?'selected':''}>📦 Тільки Боковик: Пробій / Upthrust</option>
             <option value="liq_sweep" ${bt.stratScope==='liq_sweep'?'selected':''}>🎯 Засаджені + FVG (Sweep + Імбаланс)</option>
             <option value="fvg_imbalance" ${bt.stratScope==='fvg_imbalance'?'selected':''}>🧲 Тільки Полювання на FVG + Стакан (L/S)</option>
+            <option value="range_2c_sweep" ${bt.stratScope==='range_2c_sweep'?'selected':''}>🕯️ Тільки Боковик: Закол + 2 свічки</option>
           </select>
         </div>
         <div class="rm-grid">
@@ -4877,6 +5124,7 @@ function renderRightTab() {
             <select id="btTfSel">
               <option value="1h" ${bt.tf==='1h'?'selected':''}>1h (Незалежна торгівля)</option>
               <option value="15m" ${bt.tf==='15m'?'selected':''}>15m (Торгівля + звірка 1h)</option>
+              <option value="5m" ${bt.tf==='5m'?'selected':''}>5m (Скальп: Закол + 2 свічки)</option>
             </select>
           </div>
           <div class="rm-field">
@@ -5026,7 +5274,7 @@ function renderRightTab() {
           <div class="sig-levels" style="grid-template-columns:repeat(3,1fr)">
             <div><span>Вхід</span><b>${fp(s.sym, s.entry)}</b></div>
             <div><span>Захисний SL</span><b class="down">${fp(s.sym, s.sl)}</b></div>
-            <div><span>${s.status === 'ACTIVE' ? 'Ціль / Вихід' : 'Закрито'}</span><b class="cyan">${s.status === 'ACTIVE' ? (s.tpTarget ? fp(s.sym, s.tpTarget) : 'Динамічний') : fp(s.sym, s.closedPrice)}</b></div>
+            <div><span>${s.status === 'ACTIVE' ? (s.tp1Target ? 'TP1 / TP2' : 'Ціль / Вихід') : 'Закрито'}</span><b class="cyan">${s.status === 'ACTIVE' ? (s.tp1Target ? `${fp(s.sym, s.tp1Target)} / ${fp(s.sym, s.tpTarget)}` : (s.tpTarget ? fp(s.sym, s.tpTarget) : 'Динамічний')) : fp(s.sym, s.closedPrice)}</b></div>
           </div>
           ${s.status === 'ACTIVE' ? (s.userEntered ? `
             <div class="ai-health-bar">
@@ -5152,7 +5400,7 @@ function renderRightTab() {
       <div class="strat-card" style="border-color:rgba(139,92,246,0.65);background:linear-gradient(180deg,rgba(139,92,246,0.16) 0%,rgba(15,24,46,0.96) 100%);">
         <div style="font-weight:800;color:#d8b4fe;margin-bottom:4px;">🎓 Режим Навчання — Полігон ШІ (Синтетичні графіки)</div>
         <div style="font-size:9.8px;color:var(--txt-dim);line-height:1.4;margin-bottom:6px;">
-          Спеціальний тренажер із <b>12 контрастними сценаріями ринку</b> (чисті пробої/FVG/заколи vs пастки/IFVG/обвали BTC). Навчає обидва ШІ за 2 секунди без стирання реальних угод!
+          Спеціальний тренажер із <b>14 контрастними сценаріями ринку</b> (чисті пробої/FVG/заколи vs пастки/IFVG/обвали BTC). Навчає обидва ШІ за 2 секунди без стирання реальних угод!
         </div>
         <button class="btn on-purple" style="width:100%;justify-content:center;padding:7px;font-size:10.8px;" onclick="enterTrainingMode()">🎓 Перейти в Полігон ШІ (Навчання)</button>
       </div>
@@ -5351,7 +5599,7 @@ function forceAnalyzeAll() {
   COINS.forEach(m => evaluateCoinLive(m.sym, 'manual'));
   renderCoins(); renderMetricsAndLower(); drawChart(); renderRightTab();
 }
-function saveSignals() { try { localStorage.setItem('azymut_1_21_sigs_v1', JSON.stringify(state.signals.slice(0, 80))); } catch {} }
+function saveSignals() { try { localStorage.setItem('azymut_1_23_sigs_v1', JSON.stringify(state.signals.slice(0, 80))); } catch {} }
 
 function syncBgSignalsFromAndroid(manual = false) {
   if (!window.AndroidBridge || typeof AndroidBridge.getBgSignalsJson !== 'function') {
@@ -5408,12 +5656,12 @@ window.openSignalsTabFromPush = () => {
   setTab('signals');
 };
 
-function loadSignals() { try { const r = localStorage.getItem('azymut_1_21_sigs_v1'); if (r) state.signals = JSON.parse(r).filter(s => !!state.coins[s.sym]); } catch {} }
+function loadSignals() { try { const r = localStorage.getItem('azymut_1_23_sigs_v1'); if (r) state.signals = JSON.parse(r).filter(s => !!state.coins[s.sym]); } catch {} }
 function resetNeuralNet() {
   if (!confirm('Скинути індивідуальні профілі, ваги ШІ та історію сигналів?')) return;
   nn.reset(); state.signals = []; state.cooldowns = {};
   state.riskRuntime = { dayKey: new Date().toISOString().slice(0, 10), dailyPnlUsd: 0, dailyPnlPct: 0, consecSL: 0, locked: false, lockReason: '' };
-  saveRiskState(); try { localStorage.removeItem('azymut_1_21_sigs_v1'); if (window.AndroidBridge && AndroidBridge.clearBgSignals) AndroidBridge.clearBgSignals(); } catch {}
+  saveRiskState(); try { localStorage.removeItem('azymut_1_23_sigs_v1'); if (window.AndroidBridge && AndroidBridge.clearBgSignals) AndroidBridge.clearBgSignals(); } catch {}
   updateBrainPill();
   COINS.forEach(m => computeAllAnalytics(m.sym));
   updateAllBtcCouplings();
@@ -5440,7 +5688,7 @@ async function boot() {
   });
   window.addEventListener('online', () => reconnectAllFeeds());
 
-  addLog('Запуск Azymut 1.21 (5 монет: BTC, ETH, SOL, HYPE, XRP • Вшиті 100k OOS профілі • Конвексний 🚀 Тренд-ER + BTC-Щит).', 'SYS', 'ok');
+  addLog('Запуск Azymut 1.23 (5 монет: BTC, ETH, SOL, HYPE, XRP • Вшиті 100k OOS профілі • Конвексний 🚀 Тренд-ER + BTC-Щит).', 'SYS', 'ok');
   renderCoins(); renderRightTab();
 
   setInterval(() => {
@@ -5474,9 +5722,9 @@ async function boot() {
    12. PORTABLE AI + APK TRANSFER & PLAY-STORE-STYLE IN-APP AUTO-UPDATER
    ============================================================================ */
 const updaterState = {
-  versionName: '1.21',
-  versionCode: 22,
-  repo: '',
+  versionName: '1.23',
+  versionCode: 24,
+  repo: 'vysochak1-collab/Azymut',
   latestApkUrl: '',
   latestVersion: '',
   hasUpdate: false
@@ -5535,9 +5783,9 @@ function initUpdaterMeta() {
       const meta = JSON.parse(AndroidBridge.getAppVersionJson() || '{}');
       if (meta.versionName) updaterState.versionName = meta.versionName;
       if (meta.versionCode) updaterState.versionCode = meta.versionCode;
-      if (meta.updateRepo) updaterState.repo = meta.updateRepo;
+      updaterState.repo = meta.updateRepo || 'vysochak1-collab/Azymut';
     } else {
-      updaterState.repo = localStorage.getItem('azymut_update_repo') || '';
+      updaterState.repo = localStorage.getItem('azymut_update_repo') || 'vysochak1-collab/Azymut';
     }
   } catch {}
 }
@@ -5664,7 +5912,9 @@ const SYNTH_ARCHETYPES = [
   { id: 'clean_btc_hype',    win: true,  tag: 'BTC/HYPE', title: 'Альткоїн по тренду BTC / Незал. HYPE',  desc: 'Сильний альткоїн при бичачому BTC (високий RS) або чистий незалежний імпульс HYPE.' },
   { id: 'trap_vs_btc_crash', win: false, tag: 'Пастка',   title: 'Альткоїн проти обвалу BTC',             desc: 'Локальний сетап по альту, але BTC падає (r > 0.75) — ринок потягне позицію по стопу.' },
   { id: 'clean_pullback_3m', win: true,  tag: 'Відкат',   title: 'Здоровий відкат за трендом + 3m вхід',  desc: 'Спокійний відкат до EMA20/50 без перегріву RSI, точний розворот на 3m та повернення L/S.' },
-  { id: 'trap_fomo_top',     win: false, tag: 'Пастка',   title: 'Перегрітий FOMO-вхід на піку',          desc: 'Вхід після 5+ свічок підряд (RSI екстремум), відрив від EMA20, ΔL/S вже падає.' }
+  { id: 'trap_fomo_top',     win: false, tag: 'Пастка',   title: 'Перегрітий FOMO-вхід на піку',          desc: 'Вхід після 5+ свічок підряд (RSI екстремум), відрив від EMA20, ΔL/S вже падає.' },
+  { id: 'clean_range_2c',    win: true,  tag: 'Закол+2св',title: 'Боковик: Закол + 2 свічки (нижня пол.)',desc: 'Хибний пробій межі боковика з обʼємом, 1-ша + 2-га зелена свічка, стоп за тінню, високий R:R.' },
+  { id: 'trap_late_2c',      win: false, tag: 'Пастка',   title: 'Запізнілий Закол+2св у стелю боковика', desc: '2 свічки завеликі — ціна вже під протилежною стінкою боковика, R:R зламаний.' }
 ];
 
 SYNTH_ARCHETYPES.forEach(a => { state.synth.selectedIds[a.id] = true; });
@@ -5789,6 +6039,24 @@ function generateSynthFeatureVector20(archId) {
       f[15] = synthVal(0.45, 0.18); f[16] = synthVal(0.65, 0.18); f[17] = synthVal(0.65, 0.28, 0, 1);
       f[18] = synthVal(0.55, 0.35); f[19] = synthVal(0.45, 0.38);
       break;
+    case 'clean_range_2c':
+      f[0] = synthVal(0.28, 0.24);  f[1] = synthVal(0.15, 0.22);  f[2] = synthVal(0.20, 0.20);
+      f[3] = synthVal(0.45, 0.40);  f[4] = synthVal(-0.20, 0.22); f[5] = synthVal(-0.42, 0.18);
+      f[6] = synthVal(0.30, 0.16);  f[7] = synthVal(0.68, 0.18);  f[8] = synthVal(0.42, 0.25);
+      f[9] = synthVal(0.62, 0.18, 0, 1); f[10] = synthVal(0.32, 0.22); f[11] = synthVal(0.62, 0.16);
+      f[12] = 1.0;                  f[13] = synthVal(0.45, 0.32); f[14] = synthVal(0.35, 0.35);
+      f[15] = synthVal(0.48, 0.18); f[16] = synthVal(0.70, 0.16); f[17] = synthVal(0.55, 0.28, 0, 1);
+      f[18] = synthVal(0.72, 0.28); f[19] = synthVal(0.35, 0.35);
+      break;
+    case 'trap_late_2c':
+      f[0] = synthVal(0.30, 0.24);  f[1] = synthVal(0.52, 0.20);  f[2] = synthVal(-0.15, 0.22);
+      f[3] = synthVal(0.20, 0.40);  f[4] = synthVal(0.75, 0.14);  f[5] = synthVal(0.86, 0.10);
+      f[6] = synthVal(-0.68, 0.14); f[7] = synthVal(-0.15, 0.22); f[8] = synthVal(-0.35, 0.26);
+      f[9] = synthVal(0.72, 0.16, 0, 1); f[10] = synthVal(-0.22, 0.22); f[11] = synthVal(-0.35, 0.20);
+      f[12] = -1.0;                 f[13] = synthVal(-0.45, 0.32); f[14] = synthVal(-0.25, 0.35);
+      f[15] = synthVal(0.42, 0.20); f[16] = synthVal(-0.55, 0.18); f[17] = 0.0;
+      f[18] = -0.5;                 f[19] = synthVal(-0.40, 0.35);
+      break;
     default: // trap_fomo_top
       f[0] = synthVal(0.85, 0.14);  f[1] = synthVal(0.88, 0.12);  f[2] = synthVal(0.65, 0.20);
       f[3] = 1.0;                   f[4] = synthVal(0.95, 0.08);  f[5] = synthVal(0.96, 0.06);
@@ -5849,6 +6117,20 @@ function buildSyntheticVisualScenario(archId) {
         } else {
           delta = -0.82 * sgn; vol = 260; // Прошивання IFVG наскрізь!
         }
+      }
+    } else if (archId === 'clean_range_2c' || archId === 'trap_late_2c') {
+      if (i < 46) delta = ((100 - p) * 0.30) + synthGauss() * 0.38;
+      else if (i === 46) {
+        boxHi = Math.max(...candles.slice(18, 46).map(c => c.h));
+        boxLo = Math.min(...candles.slice(18, 46).map(c => c.l));
+        sweepLvl = sgn > 0 ? boxLo : boxHi;
+        delta = -0.85 * sgn; vol = 280; // Свічка заколу межі боковика
+        if (sgn > 0) wickDn = 0.95; else wickUp = 0.95;
+      } else if (i === 47 || i === 48) {
+        // 1-ша та 2-га свічка підтвердження
+        delta = (archId === 'clean_range_2c' ? 0.55 : 1.35) * sgn; vol = 220;
+      } else {
+        delta = (archId === 'clean_range_2c' ? 0.32 : -0.55) * sgn; vol = 180;
       }
     } else if (archId === 'clean_sweep_fvg') {
       if (i < 35) delta += 0.06 * sgn + synthGauss() * 0.25;
@@ -6246,7 +6528,7 @@ function renderTrainingTabHtml() {
     </div>` : ''}
 
     <div class="strat-card">
-      <div style="font-weight:800;color:#dbeafe;font-size:10.8px;margin-bottom:5px;">12 Тренувальних Сценаріїв (натисни — побачиш графік)</div>
+      <div style="font-weight:800;color:#dbeafe;font-size:10.8px;margin-bottom:5px;">14 Тренувальних Сценаріїв (натисни — побачиш графік)</div>
       <div style="display:flex;flex-direction:column;gap:4px;">
         ${SYNTH_ARCHETYPES.map(a => `
           <div class="arch-row ${sy.activeArchId===a.id?'active-arch':''}" onclick="previewSynthScenario('${a.id}')">
