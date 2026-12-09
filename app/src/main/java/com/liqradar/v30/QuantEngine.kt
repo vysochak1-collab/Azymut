@@ -208,12 +208,26 @@ object QuantEngine {
         return if (abs(drop) >= abs(pump)) drop else pump
     }
 
-    fun checkSharpReversalExit(sig: TradeSignal, snap: MultiExchangeMTFSnapshot): String? {
-        // Grace period: 2.5 хв (5m), 4 хв (15m), 12 хв (1h)
+    fun checkSharpReversalExit(sig: TradeSignal, snap: MultiExchangeMTFSnapshot, intel: MarketIntel? = null): String? {
+        // Екстрена реакція ШІ на критичну новину ПРОТИ відкритої позиції (діє навіть у grace period!)
+        if (intel != null) {
+            val urgent = intel.getUrgentForCoin(sig.symbol)
+            if (urgent != null) {
+                if (sig.direction == "LONG" && urgent.sentiment == "CRITICAL_FUD") {
+                    return "📰 КРИТИЧНА FUD-НОВИНА (${urgent.source}): ${urgent.title.take(70)}"
+                }
+                if (sig.direction == "SHORT" && urgent.sentiment == "BULL" && urgent.impactScore >= 82) {
+                    return "📰 СИЛЬНА BULL-НОВИНА (${urgent.source}): ${urgent.title.take(70)}"
+                }
+            }
+        }
+
+        // Grace period: 2.5 хв (5m), 4 хв (15m), 12 хв (1h), 25 хв (4h)
         val minHoldMs = when (sig.timeframe) {
             "5m" -> 150_000L
             "15m" -> 4 * 60 * 1000L
-            else -> 12 * 60 * 1000L
+            "1h" -> 12 * 60 * 1000L
+            else -> 25 * 60 * 1000L
         }
         val elapsedMs = System.currentTimeMillis() - sig.timestampMs
         if (elapsedMs < minHoldMs) return null
@@ -221,7 +235,8 @@ object QuantEngine {
         val rawKlines = when (sig.timeframe) {
             "5m" -> snap.klines5m
             "15m" -> snap.klines15m
-            else -> snap.klines1h
+            "1h" -> snap.klines1h
+            else -> snap.klines4h
         }
         if (rawKlines.size < 28) return null
         // Аналізуємо ЗАКРИТУ свічку (dropLast(1)) для точного виходу без шуму тіків
@@ -243,7 +258,7 @@ object QuantEngine {
 
         // Спеціальний вихід для «Боковик: Закол + 2 свічки» при зламі імпульсу викупу
         if (sig.strategy == StrategyType.RANGE_2C_SWEEP && sig.entryCandleOpen > 0.0) {
-            val stallMs = when (sig.timeframe) { "5m" -> 20 * 60 * 1000L; "15m" -> 60 * 60 * 1000L; else -> 240 * 60 * 1000L }
+            val stallMs = when (sig.timeframe) { "5m" -> 20 * 60 * 1000L; "15m" -> 60 * 60 * 1000L; "1h" -> 240 * 60 * 1000L; else -> 480 * 60 * 1000L }
             val brokeBack = if (sig.direction == "LONG") (curr.close < curr.open && curr.close < sig.entryCandleOpen)
                             else (curr.close > curr.open && curr.close > sig.entryCandleOpen)
             if (brokeBack && curR < 0.80 && (elapsedMs >= stallMs || curR <= -0.30)) {
@@ -294,6 +309,7 @@ object QuantEngine {
         val bias1d = calcTrendBias(snap.klines1d)
 
         val tfMap = listOf(
+            Triple("4h", snap.klines4h, 1.0),
             Triple("1h", snap.klines1h, 0.5),
             Triple("15m", snap.klines15m, 0.0),
             Triple("5m", snap.klines5m, -0.5)
@@ -304,7 +320,8 @@ object QuantEngine {
                 when (tf) {
                     "5m" -> btcSnap.klines5m
                     "15m" -> btcSnap.klines15m
-                    else -> btcSnap.klines1h
+                    "1h" -> btcSnap.klines1h
+                    else -> btcSnap.klines4h
                 }
             } else emptyList()
             val sig = analyzeTimeframe(snap, tf, tfCode, klines, bias3m, bias1h, bias4h, bias1d, intel, nn, profiler, stopHuntEnabled, btcBias, btcK)
@@ -371,6 +388,16 @@ object QuantEngine {
             if (direction == "SHORT" && (btcTfBias >= 0.35 || btcBias >= 0.40 || btcShock >= 1.35)) return null
         }
 
+        // РЕАКЦІЯ ШІ НА РИНКОВІ НОВИНИ (блокує вхід проти термінових FUD/памп-новин)
+        val effectiveNewsSent = intel.getCoinEffectiveSentiment(snap.symbol)
+        val urgentCoinNews = intel.getUrgentForCoin(snap.symbol)
+        if (direction == "LONG" && (intel.reactionMode == "BLOCK_LONG_FUD" || urgentCoinNews?.sentiment == "CRITICAL_FUD" || effectiveNewsSent <= -0.55)) {
+            return null
+        }
+        if (direction == "SHORT" && (intel.reactionMode == "BLOCK_SHORT_BULL" || (urgentCoinNews?.sentiment == "BULL" && urgentCoinNews.impactScore >= 82) || effectiveNewsSent >= 0.55)) {
+            return null
+        }
+
         val htfAlign = calcAlignment(direction, tf, htf1hBias, htf4hBias, htf1dBias)
         val (liveBullFvg, liveBearFvg) = findNearestFvg(closedKlines.takeLast(31), atr)
         val liveFvgScore = if (direction == "LONG" && liveBullFvg != null && curr.low <= liveBullFvg.high * 1.003) 1.0
@@ -380,7 +407,7 @@ object QuantEngine {
         val features = buildFeatureVector(
             rsi, deltaRatio, volRatio, snap.orderbookImbalance,
             snap.spotFuturesSpreadPct, snap.fundingRate,
-            (curr.close - poc) / (atr * 3.0), intel.macroSentiment,
+            (curr.close - poc) / (atr * 3.0), effectiveNewsSent,
             dirSignVal,
             bestCandidate.strategy.ordinal / 3.0,
             snap.maxDivergencePct, (curr.close - curr.open) / atr,
@@ -391,9 +418,14 @@ object QuantEngine {
             btcAlignVal
         )
 
-        val nnProb = nn.predict(features)
-        // Анти-спам фільтр ШІ: відсікаємо слабкі/червоні FOMO-сигнали (<58%)
-        if (nn.pretrainCompleted && nnProb < 0.58) return null
+        val rawNnProb = nn.predict(features)
+        // Коригуємо впевненість ШІ залежно від узгодженості з новинами (+8% за новинами, -10% проти)
+        val newsDirAlign = effectiveNewsSent * dirSignVal
+        val newsProbAdj = (newsDirAlign * 0.12).coerceIn(-0.10, 0.10)
+        val nnProb = (rawNnProb + newsProbAdj).coerceIn(0.05, 0.98)
+        // При макро-події (Fed/CPI) підвищуємо поріг входу до 64%, інакше 58%
+        val minProbGate = if (intel.reactionMode == "CAUTION_MACRO") 0.64 else 0.58
+        if (nn.pretrainCompleted && nnProb < minProbGate) return null
 
         var finalScore = bestCandidate.baseScore
         if (htfAlign > 0.30) finalScore += 7
@@ -405,8 +437,8 @@ object QuantEngine {
         if (!isBtc && !isHype && btcCorr >= 0.55 && btcAlignVal > 0.20) finalScore += 5
 
         val entry = snap.consensusPrice
-        val minSlPct = if (tf == "5m") 0.0035 else if (tf == "15m") 0.0065 else 0.010
-        val maxSlPct = if (tf == "5m") 0.025 else 0.045
+        val minSlPct = when (tf) { "5m" -> 0.0035; "15m" -> 0.0065; "1h" -> 0.010; else -> 0.016 }
+        val maxSlPct = when (tf) { "5m" -> 0.025; "15m" -> 0.040; "1h" -> 0.050; else -> 0.070 }
         val defaultSlDist = (atr * 1.65).coerceIn(entry * minSlPct, entry * maxSlPct)
         val sl = bestCandidate.customSl?.let { cSl ->
             val d = abs(entry - cSl).coerceIn(entry * minSlPct, entry * maxSlPct)
@@ -416,12 +448,22 @@ object QuantEngine {
         val tp1 = bestCandidate.customTp1 ?: (if (direction == "LONG") entry + slDist * 2.40 else entry - slDist * 2.40)
         val tp2 = bestCandidate.customTp2 ?: (if (direction == "LONG") entry + slDist * 3.20 else entry - slDist * 3.20)
 
-        val b1hStr = if (htf1hBias > 0.15) "1H:BULL" else if (htf1hBias < -0.15) "1H:BEAR" else "1H:FLAT"
+        val htfTag = when (tf) {
+            "4h" -> if (htf1dBias > 0.15) "1D:BULL" else if (htf1dBias < -0.15) "1D:BEAR" else "1D:FLAT"
+            "1h" -> if (htf4hBias > 0.15) "4H:BULL" else if (htf4hBias < -0.15) "4H:BEAR" else "4H:FLAT"
+            else -> if (htf1hBias > 0.15) "1H:BULL" else if (htf1hBias < -0.15) "1H:BEAR" else "1H:FLAT"
+        }
+        val newsTag = when {
+            effectiveNewsSent >= 0.25 -> " • 📰BULL"
+            effectiveNewsSent <= -0.25 -> " • 📰BEAR"
+            intel.reactionMode == "CAUTION_MACRO" -> " • 📰MACRO"
+            else -> ""
+        }
         val btcTag = if (isBtc) "BTC Лідер" else if (isHype) "HYPE незал." else "BTC r=${"%.2f".format(btcCorr)}✓"
         val notePart = if (bestCandidate.note.isNotBlank()) " • ${bestCandidate.note}" else ""
         val oiPart = if (snap.oiChgPct >= 0.15) " • OI+" + "%.1f".format(snap.oiChgPct) + "%" else ""
         val confTag = "Vol ${"%.1f".format(volRatio)}x • Δ=${"%+.0f".format(deltaRatio * 100)}%$oiPart"
-        val htfLabel = "$b1hStr • $btcTag$notePart • $confTag"
+        val htfLabel = "$htfTag • $btcTag$newsTag$notePart • $confTag"
 
         return TradeSignal(
             symbol = snap.symbol,
@@ -559,62 +601,95 @@ object QuantEngine {
             list.add(CandidateSetup(StrategyType.FVG_IMBALANCE, "SHORT", 88))
         }
 
-        // 4. СТРАТЕГІЯ «БОКОВИК: ЗАКОЛ + 2 СВІЧКИ» (Хибний пробій межі боковика -> 1-ша + 2-га свічка підтвердження -> стоп за тінню!)
-        if (window.size >= 22) {
-            val preBox = window.dropLast(3).takeLast(18)
-            val rLow = preBox.minOf { it.low }
-            val rHigh = preBox.maxOf { it.high }
-            val rWidth = rHigh - rLow
-            val rWidthAtr = if (atr > 0.0) rWidth / atr else 0.0
-            if (rWidthAtr in 1.6..6.8 && rWidth > 0.0) {
-                val c0 = prev2
-                val c1 = prev
-                val c2 = curr
-                val sweepVolMax = max(c0.volume, c1.volume)
-                val sweepVolRatio = if (avgVol > 0.0) sweepVolMax / avgVol else 1.0
-                val hasSweepVol = sweepVolRatio >= 1.25
+        // 4. СТРАТЕГІЯ «БОКОВИК: BOS ЗА МЕЖУ + 2 СВІЧКИ РОЗВОРОТУ»
+        // Працює ТІЛЬКИ коли ціна вийшла ЗА МЕЖІ боковика (мінімум 2 свічки за межею + закриття тілом = BOS)
+        // і дала розворот 2 свічками (з micro-CHoCH над/під свічкою пробою)!
+        if (window.size >= 24) {
+            val c1 = prev
+            val c2 = curr
+            val isLong2c = c1.close > c1.open && c2.close > c2.open && c2.close > c1.close
+            val isShort2c = c1.close < c1.open && c2.close < c2.open && c2.close < c1.close
 
-                // LONG: Закол під rLow -> 1-ша зелена повернула в боковик -> 2-га зелена вище 1-ї -> вхід у нижній половині боковика
-                val sweepBelow = min(c0.low, c1.low) < rLow
-                val c1GreenReclaim = c1.close > c1.open && c1.close > rLow
-                val c2GreenConfirm = c2.close > c2.open && c2.close > c1.close && c2.close > rLow
-                val posInBoxLong = (c2.close - rLow) / rWidth
-                if (!fomoLong && sweepBelow && c1GreenReclaim && c2GreenConfirm && hasSweepVol && posInBoxLong <= 0.56) {
-                    val wickLow = min(c0.low, min(c1.low, c2.low))
-                    val cSl = wickLow - atr * 0.15
-                    val slDist = (c2.close - cSl).coerceAtLeast(atr * 0.45)
-                    val cTp1 = max(c2.close + slDist * 1.50, rLow + rWidth * 0.55)
-                    val cTp2 = max(c2.close + slDist * 2.00, rHigh - atr * 0.35)
-                    val rrToWall = (cTp2 - c2.close) / slDist
-                    if (rrToWall >= 1.65) {
-                        list.add(CandidateSetup(
-                            StrategyType.RANGE_2C_SWEEP, "LONG", 89,
-                            customSl = cSl, customTp1 = cTp1, customTp2 = cTp2,
-                            note = "Закол ${"%.2f".format(wickLow)} + 2 зел.св. (R:R ${"%.1f".format(rrToWall)})"
-                        ))
+            if ((isLong2c && !fomoLong) || (isShort2c && !fomoShort)) {
+                var best2c: CandidateSetup? = null
+                // Динамічно шукаємо межі боковика ДО початку виходу за межі (вікно девіації 3..6 свічок)
+                for (devLen in 3..6) {
+                    val boxEndEx = window.size - devLen
+                    if (boxEndEx < 14) continue
+                    val boxStart = max(0, boxEndEx - 18)
+                    val preBox = window.subList(boxStart, boxEndEx)
+                    val rLow = preBox.minOf { it.low }
+                    val rHigh = preBox.maxOf { it.high }
+                    val rWidth = rHigh - rLow
+                    val rWidthAtr = if (atr > 0.0) rWidth / atr else 0.0
+                    if (rWidthAtr !in 1.5..6.5 || rWidth <= 0.0) continue
+
+                    // Перевіряємо, що preBox — саме боковик, а не крутий односторонній тренд
+                    val boxDrift = abs(preBox.last().close - preBox.first().close) / rWidth
+                    if (boxDrift > 0.85) continue
+
+                    val devBars = window.subList(boxEndEx, window.size)
+                    val devVolMax = devBars.maxOf { it.volume }
+                    val devVolRatio = if (avgVol > 0.0) devVolMax / avgVol else 1.0
+                    if (devVolRatio < 1.25) continue
+
+                    if (isLong2c) {
+                        // 1. BOS за нижню межу: мінімум 2 свічки вийшли за rLow і хоча б 1 закрилась тілом нижче rLow
+                        val barsOutside = devBars.count { it.low < rLow && (it.open < rLow || it.close < rLow) }
+                        val bosClosedOutside = devBars.dropLast(1).any { it.close < rLow }
+                        val devLow = devBars.minOf { it.low }
+                        val devDepthAtr = (rLow - devLow) / atr
+                        val lastRedBreak = devBars.dropLast(2).lastOrNull { it.close < it.open && it.close < rLow }
+                        // 2. Розворот: 1-ша зелена почалась/сформувалась за межею, 2-га зелена дає CHoCH (вище open свічки пробою)
+                        val c1FromOutside = c1.open < rLow || c1.low < rLow
+                        val chochConfirm = lastRedBreak == null || c2.close >= lastRedBreak.open || c2.close > rLow
+                        val posInBox = (c2.close - rLow) / rWidth // може бути <= 0 (обидві ще за межею!) або в нижній половині (<=0.52)
+
+                        if (barsOutside >= 2 && bosClosedOutside && devDepthAtr in 0.25..2.50 && c1FromOutside && chochConfirm && posInBox <= 0.52) {
+                            val cSl = devLow - atr * 0.15
+                            val slDist = (c2.close - cSl).coerceAtLeast(atr * 0.45)
+                            val cTp1 = max(c2.close + slDist * 1.45, rLow + rWidth * 0.52)
+                            val cTp2 = max(c2.close + slDist * 1.90, rHigh - atr * 0.30)
+                            val rrToWall = (cTp2 - c2.close) / slDist
+                            if (rrToWall >= 1.65) {
+                                best2c = CandidateSetup(
+                                    StrategyType.RANGE_2C_SWEEP, "LONG", 90,
+                                    customSl = cSl, customTp1 = cTp1, customTp2 = cTp2,
+                                    note = "BOS за межу (${barsOutside}св < ${"%.2f".format(rLow)}) + 2 зел. розворот (R:R ${"%.1f".format(rrToWall)})"
+                                )
+                                break
+                            }
+                        }
+                    } else if (isShort2c) {
+                        // 1. BOS за верхню межу: мінімум 2 свічки вийшли за rHigh і хоча б 1 закрилась тілом вище rHigh
+                        val barsOutside = devBars.count { it.high > rHigh && (it.open > rHigh || it.close > rHigh) }
+                        val bosClosedOutside = devBars.dropLast(1).any { it.close > rHigh }
+                        val devHigh = devBars.maxOf { it.high }
+                        val devDepthAtr = (devHigh - rHigh) / atr
+                        val lastGreenBreak = devBars.dropLast(2).lastOrNull { it.close > it.open && it.close > rHigh }
+                        // 2. Розворот: 1-ша червона почалась за межею, 2-га червона дає CHoCH (нижче open свічки пробою)
+                        val c1FromOutside = c1.open > rHigh || c1.high > rHigh
+                        val chochConfirm = lastGreenBreak == null || c2.close <= lastGreenBreak.open || c2.close < rHigh
+                        val posInBox = (rHigh - c2.close) / rWidth
+
+                        if (barsOutside >= 2 && bosClosedOutside && devDepthAtr in 0.25..2.50 && c1FromOutside && chochConfirm && posInBox <= 0.52) {
+                            val cSl = devHigh + atr * 0.15
+                            val slDist = (cSl - c2.close).coerceAtLeast(atr * 0.45)
+                            val cTp1 = min(c2.close - slDist * 1.45, rHigh - rWidth * 0.52)
+                            val cTp2 = min(c2.close - slDist * 1.90, rLow + atr * 0.30)
+                            val rrToWall = (c2.close - cTp2) / slDist
+                            if (rrToWall >= 1.65) {
+                                best2c = CandidateSetup(
+                                    StrategyType.RANGE_2C_SWEEP, "SHORT", 90,
+                                    customSl = cSl, customTp1 = cTp1, customTp2 = cTp2,
+                                    note = "BOS за межу (${barsOutside}св > ${"%.2f".format(rHigh)}) + 2 черв. розворот (R:R ${"%.1f".format(rrToWall)})"
+                                )
+                                break
+                            }
+                        }
                     }
                 }
-
-                // SHORT: Дзеркально — закол над rHigh -> 1-ша червона повернула в боковик -> 2-га червона нижче 1-ї -> верхня половина
-                val sweepAbove = max(c0.high, c1.high) > rHigh
-                val c1RedReclaim = c1.close < c1.open && c1.close < rHigh
-                val c2RedConfirm = c2.close < c2.open && c2.close < c1.close && c2.close < rHigh
-                val posInBoxShort = (rHigh - c2.close) / rWidth
-                if (!fomoShort && sweepAbove && c1RedReclaim && c2RedConfirm && hasSweepVol && posInBoxShort <= 0.56) {
-                    val wickHigh = max(c0.high, max(c1.high, c2.high))
-                    val cSl = wickHigh + atr * 0.15
-                    val slDist = (cSl - c2.close).coerceAtLeast(atr * 0.45)
-                    val cTp1 = min(c2.close - slDist * 1.50, rHigh - rWidth * 0.55)
-                    val cTp2 = min(c2.close - slDist * 2.00, rLow + atr * 0.35)
-                    val rrToWall = (c2.close - cTp2) / slDist
-                    if (rrToWall >= 1.65) {
-                        list.add(CandidateSetup(
-                            StrategyType.RANGE_2C_SWEEP, "SHORT", 89,
-                            customSl = cSl, customTp1 = cTp1, customTp2 = cTp2,
-                            note = "Закол ${"%.2f".format(wickHigh)} + 2 черв.св. (R:R ${"%.1f".format(rrToWall)})"
-                        ))
-                    }
-                }
+                if (best2c != null) list.add(best2c)
             }
         }
 
@@ -628,7 +703,7 @@ object QuantEngine {
 
     fun checkFvgPrepareAlert(snap: MultiExchangeMTFSnapshot, tf: String): TradeSignal? {
         if (tf == "5m") return null
-        val klines = if (tf == "15m") snap.klines15m else snap.klines1h
+        val klines = when (tf) { "15m" -> snap.klines15m; "1h" -> snap.klines1h; else -> snap.klines4h }
         if (klines.size < 32) return null
         val atr = calcAtr(klines, 14)
         if (atr <= 0.0) return null
@@ -675,7 +750,9 @@ object QuantEngine {
     private fun calcAlignment(direction: String, tf: String, bias1h: Double, bias4h: Double, bias1d: Double): Double {
         val dirSign = if (direction == "LONG") 1.0 else -1.0
         return when (tf) {
-            "15m" -> (dirSign * bias1h).coerceIn(-1.0, 1.0)
+            "5m", "15m" -> (dirSign * bias1h).coerceIn(-1.0, 1.0)
+            "1h" -> (dirSign * bias4h).coerceIn(-1.0, 1.0)
+            "4h" -> (dirSign * bias1d).coerceIn(-1.0, 1.0)
             else -> 0.0
         }
     }

@@ -55,7 +55,7 @@ private data class CachedKlines(val data: List<Candle>, val ts: Long)
 object ExchangeClient {
 
     val WATCHLIST = listOf("BTCUSDT", "ETHUSDT", "SOLUSDT", "HYPEUSDT", "XRPUSDT")
-    val TIMEFRAMES = listOf("5m", "15m", "1h") // 5m, 15m, 1h для торгівлі; 3m вхід; 4h & 1d тільки звірка
+    val TIMEFRAMES = listOf("5m", "15m", "1h", "4h") // 5m, 15m, 1h, 4h для торгівлі; 3m вхід; 1d звірка
 
     private val klineCache = ConcurrentHashMap<String, CachedKlines>()
     private val prevOiMap = ConcurrentHashMap<String, Pair<Double, Long>>()

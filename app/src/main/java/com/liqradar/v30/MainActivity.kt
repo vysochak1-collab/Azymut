@@ -280,6 +280,9 @@ class MainActivity : AppCompatActivity() {
         fun getStatusJson(): String = PrefsStore.cachedStatusJson
 
         @JavascriptInterface
+        fun getNewsIntelJson(): String = NewsSentimentEngine.cachedIntel.toJson()
+
+        @JavascriptInterface
         fun getBgSignalsJson(): String = prefs.signalsHistoryJson
 
         @JavascriptInterface

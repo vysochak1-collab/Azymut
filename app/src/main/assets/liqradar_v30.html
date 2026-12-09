@@ -2,7 +2,7 @@
 <html lang="uk"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Azymut 1.24 • 5-Coin Pro Edition (Боковик/Upthrust + Засаджені)</title>
+<title>Azymut 1.25 • 5-Coin Pro Edition (Боковик/Upthrust + Засаджені)</title>
 <style>
 
   :root {
@@ -500,11 +500,12 @@
   <div class="brand">
     <div class="logo">
       <div class="logo-badge">◈</div>
-      <span>Azymut 1.24</span>
+      <span>Azymut 1.25</span>
     </div>
     <span class="pill pill-live" id="liveFeedPill">● WS LIVE • 0.1s (7700)</span>
     <span class="pill pill-live" id="btcRegimePill">BTC: ПАМП 🚀</span>
     <span class="pill pill-live" id="brainStatusPill">🧠 ПІДІБРАНО (4h • 64k)</span>
+    <span class="pill pill-cyan" id="newsAiPill" style="cursor:pointer" onclick="setTab('neural')" title="Живий ШІ-моніторинг новин ринку">📰 Новини: ⚪ OK</span>
     <span class="pill pill-warn" id="newsSpikePill" style="display:none">⚡ НОВИНИ &gt;3×ATR</span>
     <div class="ex-indicators">
       <div class="ex-chip"><span class="dot live" id="dotBinFut"></span> Bin</div>
@@ -622,9 +623,10 @@
           <label class="mini-chk"><input type="checkbox" id="chkFvg" checked="" onchange="drawChart()"> FVG</label>
         </div>
         <div class="tf-bar">
-          <button class="tf-btn" data-tf="5m" onclick="setTimeframe('5m')" title="Скальпінг 5m (Боковик: Закол + 2 свічки)">5m</button>
+          <button class="tf-btn" data-tf="5m" onclick="setTimeframe('5m')" title="Скальпінг 5m (BOS + 2 свічки)">5m</button>
           <button class="tf-btn" data-tf="15m" onclick="setTimeframe('15m')" title="Торгівля 15m (звірка 1h)">15m</button>
-          <button class="tf-btn active" data-tf="1h" onclick="setTimeframe('1h')" title="Торгівля 1h">1h</button>
+          <button class="tf-btn active" data-tf="1h" onclick="setTimeframe('1h')" title="Торгівля 1h (звірка 4h)">1h</button>
+          <button class="tf-btn" data-tf="4h" onclick="setTimeframe('4h')" title="Свінг 4h (звірка 1D)">4h</button>
         </div>
       </div>
     </div>
@@ -859,7 +861,7 @@
       <button class="btn" onclick="closeUpdateModal()">✕</button>
     </h3>
     <p style="font-size:11px;color:var(--txt-dim);margin-bottom:10px;line-height:1.45">
-      Поточна версія: <b id="updCurVer" style="color:#6ee7b7">v1.24 (build 25)</b>.<br>
+      Поточна версія: <b id="updCurVer" style="color:#6ee7b7">v1.25 (build 27)</b>.<br>
       Оновлення встановлюються поверх програми <b>без видалення та без втрати досвіду ШІ</b> (як у Play Market).
     </p>
     <div class="field">
@@ -883,7 +885,7 @@
 <!-- FOOTER -->
 <footer class="footer">
   <div>
-    <b>Azymut 1.24 (5 монет):</b> BTC, ETH, SOL, HYPE, XRP із вшитими 100k OOS переможцями (PF 1.66+ / +102%) • Конвексна 🚀 Тренд-ER (Kaufman ER + 2-фазний вихід EMA20/Don10) • BTC-Щит • WakeLock.
+    <b>Azymut 1.25 (5 монет):</b> BTC, ETH, SOL, HYPE, XRP із вшитими 100k OOS переможцями (PF 1.66+ / +102%) • Конвексна 🚀 Тренд-ER (Kaufman ER + 2-фазний вихід EMA20/Don10) • BTC-Щит • WakeLock.
   </div>
   <div id="footerClock" style="font-family:var(--mono)">06.12.2026, 19:10:27</div>
 </footer>
@@ -932,8 +934,8 @@ const STRAT_CATALOG = {
     params: [10, 15, 20]
   },
   range_2c_sweep: {
-    name: '🕯️ Боковик: Закол + 2 свічки', short: 'Закол+2св',
-    exitText: 'Вхід: Закол межі + 2 св. в боковику | SL за тінню | TP1 50%+БЕ / TP2 стінка',
+    name: '🕯️ Боковик: BOS за межу + 2 св.', short: 'BOS+2св',
+    exitText: 'Вхід: 2+ св. за межами боковика (BOS) + 2 св. розвороту (CHoCH) | SL за тінню | TP1 50%+БЕ / TP2 стінка',
     params: [15, 18, 24]
   }
 };
@@ -1000,6 +1002,7 @@ const DEFAULT_RISK = {
   btcShieldEnabled: true,
   btcAutoExit: false,
   newsPause: false,
+  newsReactionEnabled: true,
   maxConsecSL: 4
 };
 
@@ -1027,6 +1030,7 @@ const state = {
   cooldowns: {},
   mouse: { on: false, x: 0, y: 0 },
   feed: { ticks: 0, lastGlobalTickTs: 0, mode: 'CONNECTING', restPollBusy: false, lastRestSyncTs: 0 },
+  news: { fng: 50, macroSentiment: 0, fudRiskScore: 0, pumpHypeScore: 0, mcap24h: 0, reactionMode: 'NEUTRAL', reactionSummary: 'Оновлення ринкових новин...', coinSentiment: {}, headlines: [], updatedAt: 0, lastUrgentTitle: '' },
   trainingMode: false,
   synth: {
     running: false,
@@ -1585,7 +1589,7 @@ function saveTrainedHtmlFile() {
     const baked = docHtml.replace(markerRe, `/*__BAKED_BRAIN_START__*/${payload}/*__BAKED_BRAIN_END__*/`);
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([baked], { type: 'text/html;charset=utf-8' }));
-    a.download = `azymut_1_24_${nn.meta.tf || state.tf}_${nn.meta.candlesAnalyzed || 'saved'}.html`;
+    a.download = `azymut_1_25_${nn.meta.tf || state.tf}_${nn.meta.candlesAnalyzed || 'saved'}.html`;
     a.click();
     addLog('💾 Індивідуальні стратегії всіх 5 монет + ШІ вшито у новий HTML-файл!', 'SAVE', 'ok');
   } catch (e) { addLog('Помилка збереження HTML: ' + e.message, 'SAVE', 'err'); }
@@ -1594,7 +1598,7 @@ function saveTrainedHtmlFile() {
 function exportBrainJson() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([JSON.stringify(nn.exportPayload(), null, 2)], { type: 'application/json' }));
-  a.download = `azymut_1_24_profiles_${new Date().toISOString().slice(0,10)}.json`;
+  a.download = `azymut_1_25_profiles_${new Date().toISOString().slice(0,10)}.json`;
   a.click();
   addLog('📤 Індивідуальні профілі та ваги ШІ експортовано у JSON.', 'SAVE', 'ok');
 }
@@ -1729,7 +1733,7 @@ function exportSignalsCsv() {
   ].join(','));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([[h.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' }));
-  a.download = `azymut_1_24_journal_${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = `azymut_1_25_journal_${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
 }
 
@@ -1839,7 +1843,7 @@ async function sendTelegram(text, isTest = false) {
     return false;
   }
 }
-function testTelegram() { saveTgConfig(); sendTelegram(`✅ <b>Azymut 1.24 (Box-Trap + Засаджені)</b> підключено!`, true); }
+function testTelegram() { saveTgConfig(); sendTelegram(`✅ <b>Azymut 1.25 (Box-Trap + Засаджені)</b> підключено!`, true); }
 
 
 
@@ -2481,16 +2485,145 @@ function detectFvgZones(candles, atr14) {
   return { fvgList: fvgList.slice(-6), bullFvg, bearFvg };
 }
 
-function calcPreBoxBefore2C(bars, evalIdx, lookback = 18) {
-  const endEx = evalIdx - 2; // виключаємо c0, c1, c2, щоб тінь заколу не збивала межу боковика
-  const start = Math.max(0, endEx - lookback);
-  if (endEx - start < 8) return { hi: null, lo: null, prev2: bars[Math.max(0, evalIdx - 2)] || null };
-  let hi = -Infinity, lo = Infinity;
-  for (let k = start; k < endEx; k++) {
-    if (bars[k].h > hi) hi = bars[k].h;
-    if (bars[k].l < lo) lo = bars[k].l;
+function analyzeRangeBos2C(bars, evalIdx, atr, avgVol, lookback = 18) {
+  const out = { found: false, dir: null, rHi: null, rLo: null, barsOutside: 0, devExtreme: null, devVolRatio: 0, posInBox: 0, sl: null, tp1: null, tp2: null, rrWall: 0, entryOpen: 0, why: 'Очікування боковика + виходу за межу (BOS)' };
+  if (!bars || evalIdx < 20 || !atr || atr <= 0) return out;
+  const c1 = bars[evalIdx - 1], c2 = bars[evalIdx];
+  if (!c1 || !c2) return out;
+
+  const isLong2c = c1.c > c1.o && c2.c > c2.o && c2.c > c1.c;
+  const isShort2c = c1.c < c1.o && c2.c < c2.o && c2.c < c1.c;
+
+  // Якщо 2 свічок розвороту ще немає — покажемо останній орієнтовний боковик для статусу
+  const refEnd = Math.max(12, evalIdx - 3);
+  const refStart = Math.max(0, refEnd - lookback);
+  let refHi = -Infinity, refLo = Infinity;
+  for (let k = refStart; k < refEnd; k++) {
+    if (bars[k].h > refHi) refHi = bars[k].h;
+    if (bars[k].l < refLo) refLo = bars[k].l;
   }
-  return { hi: isFinite(hi) ? hi : null, lo: isFinite(lo) ? lo : null, prev2: bars[Math.max(0, evalIdx - 2)] || null };
+  out.rHi = isFinite(refHi) ? refHi : null;
+  out.rLo = isFinite(refLo) ? refLo : null;
+
+  if (!isLong2c && !isShort2c) {
+    out.why = out.rLo && out.rHi ? `Боковик (${out.rLo.toFixed(2)}–${out.rHi.toFixed(2)}) • чекаємо BOS (2+ св. за межею) + 2 св. розвороту` : out.why;
+    return out;
+  }
+
+  let bestReject = '';
+  for (let devLen = 3; devLen <= 6; devLen++) {
+    const boxEndEx = evalIdx + 1 - devLen;
+    if (boxEndEx < 14) continue;
+    const boxStart = Math.max(0, boxEndEx - lookback);
+    let rHi = -Infinity, rLo = Infinity;
+    for (let k = boxStart; k < boxEndEx; k++) {
+      if (bars[k].h > rHi) rHi = bars[k].h;
+      if (bars[k].l < rLo) rLo = bars[k].l;
+    }
+    const rW = rHi - rLo;
+    const rWAtr = rW / atr;
+    if (rWAtr < 1.5 || rWAtr > 6.5 || rW <= 0) continue;
+
+    // Відсікаємо односторонній тренд усередині "боковика"
+    const boxDrift = Math.abs(bars[boxEndEx - 1].c - bars[boxStart].c) / rW;
+    if (boxDrift > 0.85) continue;
+
+    const devBars = bars.slice(boxEndEx, evalIdx + 1);
+    const devVolMax = Math.max(...devBars.map(k => k.v || 0));
+    const devVolRatio = devVolMax / Math.max(1e-6, avgVol);
+
+    if (isLong2c) {
+      const barsOutside = devBars.filter(k => k.l < rLo && (k.o < rLo || k.c < rLo)).length;
+      const bosClosedOutside = devBars.slice(0, -1).some(k => k.c < rLo);
+      const devLow = Math.min(...devBars.map(k => k.l));
+      const devDepthAtr = (rLo - devLow) / atr;
+      const prevDev = devBars.slice(0, -2);
+      let lastRedBreak = null;
+      for (let m = prevDev.length - 1; m >= 0; m--) {
+        if (prevDev[m].c < prevDev[m].o && prevDev[m].c < rLo) { lastRedBreak = prevDev[m]; break; }
+      }
+      const c1FromOutside = c1.o < rLo || c1.l < rLo;
+      const chochConfirm = !lastRedBreak || c2.c >= lastRedBreak.o || c2.c > rLo;
+      const posInBox = (c2.c - rLo) / rW;
+
+      if (barsOutside < 2 || !bosClosedOutside) {
+        bestReject = `Немає BOS за межею (${barsOutside}/2 св. під ${rLo.toFixed(2)})`;
+        continue;
+      }
+      if (devDepthAtr < 0.25 || devDepthAtr > 2.50) {
+        bestReject = `Глибина виходу ${devDepthAtr.toFixed(1)}×ATR поза нормою (0.25–2.5)`;
+        continue;
+      }
+      if (!c1FromOutside || !chochConfirm) {
+        bestReject = `Чекаємо CHoCH-розворот від виходу за межу`;
+        continue;
+      }
+      if (posInBox > 0.52) {
+        bestReject = `Запізнілий вхід: ціна вже на ${(posInBox*100).toFixed(0)}% висоти боковика`;
+        continue;
+      }
+
+      const cSl = devLow - atr * 0.15;
+      const sDist = Math.max(atr * 0.45, c2.c - cSl);
+      const cTp1 = Math.max(c2.c + sDist * 1.45, rLo + rW * 0.52);
+      const cTp2 = Math.max(c2.c + sDist * 1.90, rHi - atr * 0.30);
+      const rrWall = (cTp2 - c2.c) / sDist;
+      if (rrWall < 1.65) {
+        bestReject = `Слабкий R:R до стінки (${rrWall.toFixed(2)} < 1.65)`;
+        continue;
+      }
+      return {
+        found: true, dir: 'LONG', rHi, rLo, barsOutside, devExtreme: devLow, devVolRatio, posInBox,
+        sl: cSl, tp1: cTp1, tp2: cTp2, rrWall, entryOpen: c2.o, why: 'OK'
+      };
+    } else if (isShort2c) {
+      const barsOutside = devBars.filter(k => k.h > rHi && (k.o > rHi || k.c > rHi)).length;
+      const bosClosedOutside = devBars.slice(0, -1).some(k => k.c > rHi);
+      const devHigh = Math.max(...devBars.map(k => k.h));
+      const devDepthAtr = (devHigh - rHi) / atr;
+      const prevDev = devBars.slice(0, -2);
+      let lastGreenBreak = null;
+      for (let m = prevDev.length - 1; m >= 0; m--) {
+        if (prevDev[m].c > prevDev[m].o && prevDev[m].c > rHi) { lastGreenBreak = prevDev[m]; break; }
+      }
+      const c1FromOutside = c1.o > rHi || c1.h > rHi;
+      const chochConfirm = !lastGreenBreak || c2.c <= lastGreenBreak.o || c2.c < rHi;
+      const posInBox = (rHi - c2.c) / rW;
+
+      if (barsOutside < 2 || !bosClosedOutside) {
+        bestReject = `Немає BOS за межею (${barsOutside}/2 св. над ${rHi.toFixed(2)})`;
+        continue;
+      }
+      if (devDepthAtr < 0.25 || devDepthAtr > 2.50) {
+        bestReject = `Глибина виходу ${devDepthAtr.toFixed(1)}×ATR поза нормою (0.25–2.5)`;
+        continue;
+      }
+      if (!c1FromOutside || !chochConfirm) {
+        bestReject = `Чекаємо CHoCH-розворот від виходу за межу`;
+        continue;
+      }
+      if (posInBox > 0.52) {
+        bestReject = `Запізнілий вхід: ціна вже на ${(posInBox*100).toFixed(0)}% глибини боковика`;
+        continue;
+      }
+
+      const cSl = devHigh + atr * 0.15;
+      const sDist = Math.max(atr * 0.45, cSl - c2.c);
+      const cTp1 = Math.min(c2.c - sDist * 1.45, rHi - rW * 0.52);
+      const cTp2 = Math.min(c2.c - sDist * 1.90, rLo + atr * 0.30);
+      const rrWall = (c2.c - cTp2) / sDist;
+      if (rrWall < 1.65) {
+        bestReject = `Слабкий R:R до стінки (${rrWall.toFixed(2)} < 1.65)`;
+        continue;
+      }
+      return {
+        found: true, dir: 'SHORT', rHi, rLo, barsOutside, devExtreme: devHigh, devVolRatio, posInBox,
+        sl: cSl, tp1: cTp1, tp2: cTp2, rrWall, entryOpen: c2.o, why: 'OK'
+      };
+    }
+  }
+  if (bestReject) out.why = bestReject;
+  return out;
 }
 
 function computeAllAnalytics(sym) {
@@ -2574,8 +2707,8 @@ function computeAllAnalytics(sym) {
     avgVol20, newsShock: barRangeAtr >= 3.2, barRangeAtr,
     ...(() => {
       const evIdx = state.candleCloseOnly ? Math.max(2, li - 1) : li;
-      const pb = calcPreBoxBefore2C(candles, evIdx, prof.strat === 'range_2c_sweep' ? (prof.param || 18) : 18);
-      return { prev2Bar: pb.prev2, preBoxHi: pb.hi, preBoxLo: pb.lo };
+      const bos2c = analyzeRangeBos2C(candles, evIdx, atr14, avgVol20, prof.strat === 'range_2c_sweep' ? (prof.param || 18) : 18);
+      return { bos2c };
     })(),
     ...detectFvgZones(candles, atr14)
   };
@@ -2758,82 +2891,34 @@ function evaluateQuantSignal(sym, bar, prevBar, ind, prof, btcCoup, cvdNorm, ign
       reason = `Очікування тесту FVG EQ + Vol ≥1.3x + CVD/L/S`;
     }
   } else if (st === 'range_2c_sweep') {
-    // 4. «БОКОВИК: ЗАКОЛ + 2 СВІЧКИ» (Хибний пробій межі боковика -> 1-ша викуп -> 2-га підтвердження -> стоп за тінню!)
-    const c0 = ind.prev2Bar || prevBar;
-    const c1 = prevBar;
-    const c2 = bar;
-    const rHi = ind.preBoxHi ?? (param >= 22 ? ind.donHi20 : ind.donHi14);
-    const rLo = ind.preBoxLo ?? (param >= 22 ? ind.donLo20 : ind.donLo14);
-    const rW = (rHi && rLo) ? (rHi - rLo) : 0;
-    const rWAtr = (ind.atr14 > 0 && rW > 0) ? (rW / ind.atr14) : 0;
-
-    if (!rHi || !rLo || rWAtr < 1.6 || rWAtr > 6.8) {
-      reason = `Очікування чіткого боковика (ширина ${rWAtr.toFixed(1)}×ATR, норма 1.6–6.8)`;
+    // 4. «БОКОВИК: BOS ЗА МЕЖУ + 2 СВІЧКИ РОЗВОРОТУ» (2+ свічки за межами боковика + закриття тілом = BOS -> 2 св. розвороту + CHoCH)
+    const b2 = ind.bos2c;
+    if (!b2 || !b2.found) {
+      reason = b2?.why || 'Очікування виходу за межі боковика (2+ св. BOS) + 2 св. розвороту';
     } else {
-      const sweepVolMax = Math.max(c0.v || 0, c1.v || 0);
-      const sweepVolRatio = sweepVolMax / Math.max(1e-6, ind.avgVol20);
-      const hasSweepVol = sweepVolRatio >= 1.25 || volRatio >= 1.25;
-
-      // LONG: закол нижче rLo -> c1 зелена повернула в боковик -> c2 друга зелена вище c1 -> вхід у нижній половині боковика
-      const sweepBelow = Math.min(c0.l, c1.l) < rLo;
-      const c1Green = c1.c > c1.o && c1.c > rLo;
-      const c2Green = c2.c > c2.o && c2.c > c1.c && c2.c > rLo;
-      const posLong = (c2.c - rLo) / rW;
-
-      // SHORT: дзеркально — закол вище rHi -> c1 червона повернула в боковик -> c2 друга червона нижче c1 -> верхня половина
-      const sweepAbove = Math.max(c0.h, c1.h) > rHi;
-      const c1Red = c1.c < c1.o && c1.c < rHi;
-      const c2Red = c2.c < c2.o && c2.c < c1.c && c2.c < rHi;
-      const posShort = (rHi - c2.c) / rW;
-
-      if (allowLong && !isFomoLong && sweepBelow && c1Green && c2Green && (hasSweepVol || longLiqStart)) {
-        if (posLong <= 0.56) {
-          const wickLo = Math.min(c0.l, c1.l, c2.l);
-          const cSl = wickLo - ind.atr14 * 0.15;
-          const sDist = Math.max(p * (curEvalTf === '5m' ? 0.0035 : 0.0055), p - cSl);
-          const cTp1 = Math.max(p + sDist * 1.50, rLo + rW * 0.55);
-          const cTp2 = Math.max(p + sDist * 2.00, rHi - ind.atr14 * 0.35);
-          const rrWall = (cTp2 - p) / sDist;
-          if (rrWall >= 1.65) {
-            dir = 'LONG';
-            ind._custom2c = { sl: p - sDist, tp1: cTp1, tp2: cTp2, entryOpen: c2.o, rHi, rLo };
-            if (longLiqStart) confirmBadges.push(`🔥 Лікв.Лонг ${fusd(coinRef.liq5mLongUsd)}`);
-            confirmBadges.push(`Vol ${sweepVolRatio.toFixed(1)}x`, `R:R ${rrWall.toFixed(1)}`);
-            if (strongFlowLong) confirmBadges.push(`CVD+L/S▲`);
-            rawConf = 48 + (sweepVolRatio >= 1.45 ? 10 : 5) + (longLiqStart ? 10 : 0) + (strongFlowLong ? 10 : 0)
-              + (posLong <= 0.42 ? 8 : 3) + (rrWall >= 2.2 ? 6 : 0) + (p > ind.ema200 ? 5 : 0);
-            reason = `🕯️ Закол під ${fp(sym, rLo)} (тінь ${fp(sym, wickLo)}) + 2 зел. свічки • ${confirmBadges.join(' + ')} • TP1 ${fp(sym, cTp1)} / TP2 ${fp(sym, cTp2)}`;
-          } else {
-            reason = `Закол + 2 зел.св. пропущено: слабкий R:R (${rrWall.toFixed(2)} < 1.65)`;
-          }
-        } else {
-          reason = `Закол + 2 зел.св. запізно: ціна вже на ${(posLong*100).toFixed(0)}% висоти боковика`;
-        }
-      } else if (allowShort && !isFomoShort && sweepAbove && c1Red && c2Red && (hasSweepVol || shortLiqStart)) {
-        if (posShort <= 0.56) {
-          const wickHi = Math.max(c0.h, c1.h, c2.h);
-          const cSl = wickHi + ind.atr14 * 0.15;
-          const sDist = Math.max(p * (curEvalTf === '5m' ? 0.0035 : 0.0055), cSl - p);
-          const cTp1 = Math.min(p - sDist * 1.50, rHi - rW * 0.55);
-          const cTp2 = Math.min(p - sDist * 2.00, rLo + ind.atr14 * 0.35);
-          const rrWall = (p - cTp2) / sDist;
-          if (rrWall >= 1.65) {
-            dir = 'SHORT';
-            ind._custom2c = { sl: p + sDist, tp1: cTp1, tp2: cTp2, entryOpen: c2.o, rHi, rLo };
-            if (shortLiqStart) confirmBadges.push(`🔥 Лікв.Шорт ${fusd(coinRef.liq5mShortUsd)}`);
-            confirmBadges.push(`Vol ${sweepVolRatio.toFixed(1)}x`, `R:R ${rrWall.toFixed(1)}`);
-            if (strongFlowShort) confirmBadges.push(`CVD+L/S▼`);
-            rawConf = 48 + (sweepVolRatio >= 1.45 ? 10 : 5) + (shortLiqStart ? 10 : 0) + (strongFlowShort ? 10 : 0)
-              + (posShort <= 0.42 ? 8 : 3) + (rrWall >= 2.2 ? 6 : 0) + (p < ind.ema200 ? 5 : 0);
-            reason = `🕯️ Закол над ${fp(sym, rHi)} (тінь ${fp(sym, wickHi)}) + 2 черв. свічки • ${confirmBadges.join(' + ')} • TP1 ${fp(sym, cTp1)} / TP2 ${fp(sym, cTp2)}`;
-          } else {
-            reason = `Закол + 2 черв.св. пропущено: слабкий R:R (${rrWall.toFixed(2)} < 1.65)`;
-          }
-        } else {
-          reason = `Закол + 2 черв.св. запізно: ціна вже на ${(posShort*100).toFixed(0)}% глибини боковика`;
-        }
+      const hasVolOrLiq = b2.devVolRatio >= 1.25 || volRatio >= 1.25 || (b2.dir === 'LONG' ? longLiqStart : shortLiqStart);
+      if (b2.dir === 'LONG' && allowLong && !isFomoLong && hasVolOrLiq) {
+        dir = 'LONG';
+        ind._custom2c = { sl: b2.sl, tp1: b2.tp1, tp2: b2.tp2, entryOpen: b2.entryOpen, rHi: b2.rHi, rLo: b2.rLo };
+        if (longLiqStart) confirmBadges.push(`🔥 Лікв.Лонг ${fusd(coinRef.liq5mLongUsd)}`);
+        confirmBadges.push(`BOS ${b2.barsOutside}св за межу`, `Vol ${b2.devVolRatio.toFixed(1)}x`, `R:R ${b2.rrWall.toFixed(1)}`);
+        if (strongFlowLong) confirmBadges.push(`CVD+L/S▲`);
+        const outTag = b2.posInBox <= 0 ? 'за межею (ранній розворот)' : `вхід ${(b2.posInBox*100).toFixed(0)}% боковика`;
+        rawConf = 50 + (b2.devVolRatio >= 1.45 ? 10 : 5) + (longLiqStart ? 10 : 0) + (strongFlowLong ? 10 : 0)
+          + (b2.posInBox <= 0.35 ? 8 : 3) + (b2.rrWall >= 2.2 ? 6 : 0) + (p > ind.ema200 ? 4 : 0);
+        reason = `🕯️ BOS під ${fp(sym, b2.rLo)} (тінь ${fp(sym, b2.devExtreme)}) + 2 зел. розворот (${outTag}) • ${confirmBadges.join(' + ')} • TP1 ${fp(sym, b2.tp1)} / TP2 ${fp(sym, b2.tp2)}`;
+      } else if (b2.dir === 'SHORT' && allowShort && !isFomoShort && hasVolOrLiq) {
+        dir = 'SHORT';
+        ind._custom2c = { sl: b2.sl, tp1: b2.tp1, tp2: b2.tp2, entryOpen: b2.entryOpen, rHi: b2.rHi, rLo: b2.rLo };
+        if (shortLiqStart) confirmBadges.push(`🔥 Лікв.Шорт ${fusd(coinRef.liq5mShortUsd)}`);
+        confirmBadges.push(`BOS ${b2.barsOutside}св за межу`, `Vol ${b2.devVolRatio.toFixed(1)}x`, `R:R ${b2.rrWall.toFixed(1)}`);
+        if (strongFlowShort) confirmBadges.push(`CVD+L/S▼`);
+        const outTag = b2.posInBox <= 0 ? 'за межею (ранній розворот)' : `вхід ${(b2.posInBox*100).toFixed(0)}% боковика`;
+        rawConf = 50 + (b2.devVolRatio >= 1.45 ? 10 : 5) + (shortLiqStart ? 10 : 0) + (strongFlowShort ? 10 : 0)
+          + (b2.posInBox <= 0.35 ? 8 : 3) + (b2.rrWall >= 2.2 ? 6 : 0) + (p < ind.ema200 ? 4 : 0);
+        reason = `🕯️ BOS над ${fp(sym, b2.rHi)} (тінь ${fp(sym, b2.devExtreme)}) + 2 черв. розворот (${outTag}) • ${confirmBadges.join(' + ')} • TP1 ${fp(sym, b2.tp1)} / TP2 ${fp(sym, b2.tp2)}`;
       } else {
-        reason = `Боковик (${fp(sym, rLo)}–${fp(sym, rHi)}) • чекаємо закол + 2 свічки підтвердження`;
+        reason = `BOS за межею є, але слабкий об'єм (${b2.devVolRatio.toFixed(1)}x < 1.25x) або FOMO`;
       }
     }
   }
@@ -2851,6 +2936,27 @@ function evaluateQuantSignal(sym, bar, prevBar, ind, prof, btcCoup, cvdNorm, ign
     };
   }
 
+  // РЕАКЦІЯ ШІ НА НОВИНИ РИНКУ (блокування проти термінових FUD/памп-новин + корекція впевненості)
+  const newsCtx = getCoinNewsContext(sym);
+  if (state.risk.newsReactionEnabled) {
+    if (dir === 'LONG' && (newsCtx.mode === 'BLOCK_LONG_FUD' || newsCtx.urgent?.sentiment === 'CRITICAL_FUD' || newsCtx.effSent <= -0.55)) {
+      const blkFeats = build12QuantFeatures(p, ind, btcCoup, bar.v, cvdNorm, dir);
+      return {
+        trigger: false, dir: null, status: '📰 БЛОК FUD',
+        reason: `📰 ШІ заблокував LONG через FUD-новини: ${newsCtx.urgent ? newsCtx.urgent.title.slice(0, 58) : newsCtx.summary}`, exitRule,
+        feats: blkFeats, mlp: nn.forward(blkFeats).prob
+      };
+    }
+    if (dir === 'SHORT' && (newsCtx.mode === 'BLOCK_SHORT_BULL' || (newsCtx.urgent?.sentiment === 'BULL' && (newsCtx.urgent.impact || 0) >= 82) || newsCtx.effSent >= 0.55)) {
+      const blkFeats = build12QuantFeatures(p, ind, btcCoup, bar.v, cvdNorm, dir);
+      return {
+        trigger: false, dir: null, status: '📰 БЛОК BULL',
+        reason: `📰 ШІ заблокував SHORT через сильні BULL-новини: ${newsCtx.urgent ? newsCtx.urgent.title.slice(0, 58) : newsCtx.summary}`, exitRule,
+        feats: blkFeats, mlp: nn.forward(blkFeats).prob
+      };
+    }
+  }
+
   // 1. Оцінка тренду та зламу тренду (CHoCH / BOS) ПОТОЧНОГО ТФ
   const curTrendDir = (p > ind.ema50 && ind.st25Dir === 1) ? 1 : (p < ind.ema50 && ind.st25Dir === -1) ? -1 : 0;
   const curBreakDir = (ind.st25Dir === 1 && ind.st25PrevDir === -1) ? 1
@@ -2859,15 +2965,15 @@ function evaluateQuantSignal(sym, bar, prevBar, ind, prof, btcCoup, cvdNorm, ign
                     : (ind.donLo10 && p < ind.donLo10 && prevBar.c >= ind.donLo10 && p < ind.ema20) ? -1 : 0;
   const dirSgn = dir === 'LONG' ? 1 : -1;
 
-  // 2. Оцінка тренду та зламу тренду СТАРШОГО ТФ (1h для 15m, 4h для 1h)
-  const htfDir = curEvalTf === '15m' ? (ind.htf1hDir || 0) : (ind.htf4hDir || 0);
-  const htfBreak = curEvalTf === '15m' ? (ind.htf1hBreak || 0) : (ind.htf4hBreak || 0);
+  // 2. Оцінка тренду та зламу тренду СТАРШОГО ТФ (1h для 5m/15m, 4h для 1h, 1D для 4h)
+  const htfDir = (curEvalTf === '5m' || curEvalTf === '15m') ? (ind.htf1hDir || 0) : (curEvalTf === '1h' ? (ind.htf4hDir || 0) : (ind.htf1dDir || 0));
+  const htfBreak = (curEvalTf === '5m' || curEvalTf === '15m') ? (ind.htf1hBreak || 0) : (curEvalTf === '1h' ? (ind.htf4hBreak || 0) : 0);
 
   const fvgScore = (dir === 'LONG' && bullFvg && bar.l <= bullFvg.hi * 1.003 && p >= bullFvg.lo * 0.996) ? 1.0
                  : (dir === 'SHORT' && bearFvg && bar.h >= bearFvg.lo * 0.997 && p <= bearFvg.hi * 1.004) ? 1.0 : 0.0;
   const feats = build12QuantFeatures(p, ind, btcCoup, bar.v, cvdNorm, dir, { lsRatio, lsDelta, fvgScore, curBreakDir, htfBreak });
   const mlp = nn.forward(feats).prob;
-  const htfName = curEvalTf === '15m' ? '1h' : '4h';
+  const htfName = (curEvalTf === '5m' || curEvalTf === '15m') ? '1h' : (curEvalTf === '1h' ? '4h' : '1D');
 
   let structAdj = 0;
   const tags = [];
@@ -2886,12 +2992,20 @@ function evaluateQuantSignal(sym, bar, prevBar, ind, prof, btcCoup, cvdNorm, ign
     tags.push('HYPE без BTC');
   }
 
+  if (state.risk.newsReactionEnabled) {
+    const newsAlign = newsCtx.effSent * dirSgn;
+    if (newsAlign >= 0.22) { structAdj += Math.round(newsAlign * 14); tags.push('📰Новини✓'); }
+    else if (newsAlign <= -0.22) { structAdj += Math.round(newsAlign * 16); tags.push('📰Проти новин'); }
+    if (newsCtx.mode === 'CAUTION_MACRO') tags.push('📰Макро!');
+  }
+
   const aiConfPct = Math.max(15, Math.min(98, Math.round((mlp * 100) * 0.50 + (rawConf + structAdj) * 0.50)));
-  // ЖОРСТКИЙ ПОРІГ ЯКОСТІ: відсікаємо слабкі червоні FOMO-сигнали (<58%)
-  if (!state.bt.running && !ignoreVeto && aiConfPct < 58) {
+  const minConfGate = (state.risk.newsReactionEnabled && newsCtx.mode === 'CAUTION_MACRO') ? 64 : 58;
+  // ЖОРСТКИЙ ПОРІГ ЯКОСТІ: відсікаємо слабкі червоні FOMO-сигнали (<58%, при макро-події <64%)
+  if (!state.bt.running && !ignoreVeto && aiConfPct < minConfGate) {
     return {
       trigger: false, dir: null, status: `ШІ ВІДСІЯВ (${aiConfPct}%)`,
-      reason: `Слабкий сетап (${aiConfPct}% < 58%) — ${reason}`, exitRule, feats, mlp, aiConfPct
+      reason: `Слабкий сетап (${aiConfPct}% < ${minConfGate}%) — ${reason}`, exitRule, feats, mlp, aiConfPct
     };
   }
 
@@ -2901,8 +3015,8 @@ function evaluateQuantSignal(sym, bar, prevBar, ind, prof, btcCoup, cvdNorm, ign
   const isSweep = (st === 'liq_sweep');
   const is2c = (st === 'range_2c_sweep' && ind._custom2c);
   const activeTf = state.bt.running ? state.bt.tf : curEvalTf;
-  const minSlPct = activeTf === '5m' ? 0.0035 : (activeTf === '15m' ? 0.0075 : 0.0125);
-  const maxSlPct = activeTf === '5m' ? 0.0220 : (activeTf === '15m' ? 0.0280 : 0.0500);
+  const minSlPct = activeTf === '5m' ? 0.0035 : (activeTf === '15m' ? 0.0075 : (activeTf === '1h' ? 0.0120 : 0.0160));
+  const maxSlPct = activeTf === '5m' ? 0.0220 : (activeTf === '15m' ? 0.0280 : (activeTf === '1h' ? 0.0500 : 0.0700));
   let sl, tpTarget, tp1Target = null, entryCandleOpen = bar.o;
   if (is2c) {
     const c2d = ind._custom2c;
@@ -3075,7 +3189,7 @@ function emitFvgPrepareAlert(sym, tfTag, fvgZone, curPrice) {
 function emitSignalEntry(sym, chosenStrat, chosenParam, chosenEv, isIndependent, trigger, tfTag = state.tf) {
   const c = state.coins[sym];
   const coolKey = `sig_${sym}_${tfTag}_${chosenStrat}_${chosenEv.dir}`, now = Date.now();
-  const cdMs = tfTag === '5m' ? 720000 : (tfTag === '15m' ? 1200000 : 3600000);
+  const cdMs = tfTag === '5m' ? 720000 : (tfTag === '15m' ? 1200000 : (tfTag === '1h' ? 3600000 : 10800000));
   if (trigger !== 'manual' && state.cooldowns[coolKey] && now - state.cooldowns[coolKey] < cdMs) return;
 
   const sizing = calcPositionSizing(chosenEv.entry, chosenEv.sl);
@@ -3130,7 +3244,8 @@ function emitSignalEntry(sym, chosenStrat, chosenParam, chosenEv, isIndependent,
 function getOwnTfIndicatorsForTrade(c, tf) {
   const bars = tf === '5m' ? (c.candles5m && c.candles5m.length >= 35 ? c.candles5m : c.candles)
              : tf === '15m' ? (c.candles15m && c.candles15m.length >= 35 ? c.candles15m : c.candles)
-             : (c.candles1h && c.candles1h.length >= 35 ? c.candles1h : c.candles);
+             : tf === '1h' ? (c.candles1h && c.candles1h.length >= 35 ? c.candles1h : c.candles)
+             : (c.candles4h && c.candles4h.length >= 35 ? c.candles4h : c.candles);
   if (!bars || bars.length < 30 || tf === state.tf) return c.ind;
   const closed = bars.slice(0, -1);
   const li = closed.length - 1;
@@ -3165,7 +3280,7 @@ function enterUserTrade(sigId) {
   s.peakR = 0;
   saveSignals();
   beep('tp');
-  addLog(`🎯 ВИ ЗАЙШЛИ В УГОДУ: ${s.short} [${s.tf || state.tf}] ${s.dir} — активовано точний структурний супровід (без шуму в перші ${s.tf==='5m'?2:s.tf==='15m'?3:10} хв)!`, 'MY-TRADE', 'ok');
+  addLog(`🎯 ВИ ЗАЙШЛИ В УГОДУ: ${s.short} [${s.tf || state.tf}] ${s.dir} — активовано точний структурний супровід (без шуму в перші ${s.tf==='5m'?2:s.tf==='15m'?3:s.tf==='1h'?10:25} хв)!`, 'MY-TRADE', 'ok');
   renderRightTab();
 }
 
@@ -3184,7 +3299,7 @@ function evaluatePriorityTradeWatchdog(s) {
 
   // 1. Період адаптації (Grace period): перші 3 хв (15m) / 10 хв (1h) не шлемо панічних виходів на -0.05%
   const holdMs = now - (s.enteredAt || s.createdAt || now);
-  const graceMs = (s.tf === '5m') ? 120000 : (s.tf === '15m') ? 180000 : 600000;
+  const graceMs = (s.tf === '5m') ? 120000 : (s.tf === '15m') ? 180000 : (s.tf === '1h') ? 600000 : 1500000;
   const liqThresh = s.sym === 'BTCUSDT' ? 35000 : s.sym === 'ETHUSDT' ? 15000 : 5000;
   const oppLiqCascade = s.dir === 'LONG' ? ((c.liq5mLongUsd || 0) >= liqThresh) : ((c.liq5mShortUsd || 0) >= liqThresh);
   const favLiqClimax  = s.dir === 'LONG' ? ((c.liq5mShortUsd || 0) >= liqThresh * 1.5) : ((c.liq5mLongUsd || 0) >= liqThresh * 1.5);
@@ -3225,8 +3340,19 @@ function evaluatePriorityTradeWatchdog(s) {
   health = Math.max(5, Math.min(99, Math.round(health)));
   s.aiHealth = health;
 
-  // Аварійний вихід дозволено навіть у grace period, ТІЛЬКИ якщо вже просіли >= 0.75R + каскад ліквідацій проти нас
-  const emergencyHit = curR <= -0.75 && oppLiqCascade;
+  // Екстрена реакція ШІ на КРИТИЧНУ НОВИНУ проти відкритої угоди!
+  const nCtx = getCoinNewsContext(s.sym);
+  const newsEmergency = state.risk.newsReactionEnabled && nCtx.urgent && (
+    (s.dir === 'LONG' && nCtx.urgent.sentiment === 'CRITICAL_FUD') ||
+    (s.dir === 'SHORT' && nCtx.urgent.sentiment === 'BULL' && (nCtx.urgent.impact || 0) >= 82)
+  );
+  if (newsEmergency) {
+    health = Math.min(health, 28);
+    badReasons.unshift(`📰 ТЕРМІНОВА НОВИНА: ${nCtx.urgent.title.slice(0, 62)}`);
+  }
+
+  // Аварійний вихід дозволено навіть у grace period при -0.75R + ліквідації АБО критичній новині проти угоди
+  const emergencyHit = (curR <= -0.75 && oppLiqCascade) || newsEmergency;
   const pullbackFromPeak = (s.peakR >= 1.20) && (curR <= s.peakR * 0.52);
   const meaningfulTrouble = curR <= -0.45 || pullbackFromPeak || freshStFlipAgainst;
 
@@ -3402,15 +3528,16 @@ function evaluateCoinLive(sym, trigger = 'tick') {
   c.lastFeatures = rep.feats;
   c.lastMlpProb = rep.mlp;
 
-  const isTradeTf = (state.tf === '5m' || state.tf === '15m' || state.tf === '1h' || state.tf === '3m');
+  const isTradeTf = (state.tf === '5m' || state.tf === '15m' || state.tf === '1h' || state.tf === '4h' || state.tf === '3m');
   const allowEmit = isTradeTf && (trigger === 'manual' || trigger === 'barClose' || trigger === 'newBar' || !state.candleCloseOnly);
   if (!allowEmit) return;
 
-  // Скануємо КОЖНУ стратегію (вкл. Боковик: Закол + 2 свічки) на 5m, 15m та 1h для цієї монети!
+  // Скануємо КОЖНУ стратегію (вкл. Боковик: BOS + 2 свічки) на 5m, 15m, 1h та 4h для цієї монети!
   const tfSets = [
     { tf: '5m',  bars: c.candles5m  && c.candles5m.length  >= 40 ? c.candles5m  : (state.tf === '5m'  ? c.candles : null) },
     { tf: '15m', bars: c.candles15m && c.candles15m.length >= 40 ? c.candles15m : (state.tf === '15m' ? c.candles : null) },
-    { tf: '1h',  bars: c.candles1h  && c.candles1h.length  >= 40 ? c.candles1h  : (state.tf === '1h'  ? c.candles : null) }
+    { tf: '1h',  bars: c.candles1h  && c.candles1h.length  >= 40 ? c.candles1h  : (state.tf === '1h'  ? c.candles : null) },
+    { tf: '4h',  bars: c.candles4h  && c.candles4h.length  >= 40 ? c.candles4h  : (state.tf === '4h'  ? c.candles : null) }
   ];
   for (const tfItem of tfSets) {
     if (!tfItem.bars) continue;
@@ -3418,7 +3545,7 @@ function evaluateCoinLive(sym, trigger = 'tick') {
     const evIdx = state.candleCloseOnly ? (bArr.length - 2) : (bArr.length - 1);
     const bLast = bArr[evIdx];
     const bPrev = bArr[Math.max(0, evIdx - 1)];
-    const pb2c = calcPreBoxBefore2C(bArr, evIdx, 18);
+
     const tfInd = (tfItem.tf === state.tf) ? c.ind : (() => {
       const cl = bArr.map(k => k.c), li = bArr.length - 1;
       const e20 = calcEMA(cl, 20), e50 = calcEMA(cl, 50), e200 = calcEMA(cl, 200);
@@ -3438,9 +3565,10 @@ function evaluateCoinLive(sym, trigger = 'tick') {
     })();
 
     // Етап 1: Перевірка наближення до FVG (⏳ ПІДГОТОВКА — лише на 15m/1h)
+    const bos2cTf = analyzeRangeBos2C(bArr, evIdx, tfInd.atr14, tfInd.avgVol20, 18);
     const fvgCheck = {
       ...(tfInd.fvgList ? tfInd : { ...tfInd, ...detectFvgZones(bArr, tfInd.atr14) }),
-      prev2Bar: pb2c.prev2, preBoxHi: pb2c.hi, preBoxLo: pb2c.lo
+      bos2c: bos2cTf
     };
     const cp = c.price || bLast.c;
     if (tfItem.tf !== '5m') {
@@ -3682,12 +3810,13 @@ async function fetchHistoricalBars(sym, tf, limit) {
 async function fetchCandles(sym, tf = state.tf) {
   const c = state.coins[sym];
   try {
-    const [mainBars, bars1m, bars5m, bars15m, bars1h] = await Promise.all([
+    const [mainBars, bars1m, bars5m, bars15m, bars1h, bars4h] = await Promise.all([
       fetchHistoricalBars(sym, tf, 220),
       fetchHistoricalBars(sym, '1m', 20).catch(() => c.candles1m),
       (tf === '5m') ? Promise.resolve(null) : fetchHistoricalBars(sym, '5m', 120).catch(() => c.candles5m),
       (tf === '15m') ? Promise.resolve(null) : fetchHistoricalBars(sym, '15m', 120).catch(() => c.candles15m),
-      (tf === '1h') ? Promise.resolve(null) : fetchHistoricalBars(sym, '1h', 120).catch(() => c.candles1h)
+      (tf === '1h') ? Promise.resolve(null) : fetchHistoricalBars(sym, '1h', 120).catch(() => c.candles1h),
+      (tf === '4h') ? Promise.resolve(null) : fetchHistoricalBars(sym, '4h', 120).catch(() => c.candles4h)
     ]);
     if (mainBars && mainBars.length) {
       c.candles = mainBars;
@@ -3695,6 +3824,7 @@ async function fetchCandles(sym, tf = state.tf) {
       c.candles5m = (tf === '5m') ? mainBars.slice() : (bars5m && bars5m.length ? bars5m : c.candles5m);
       c.candles15m = (tf === '15m') ? mainBars.slice() : (bars15m && bars15m.length ? bars15m : c.candles15m);
       c.candles1h = (tf === '1h') ? mainBars.slice() : (bars1h && bars1h.length ? bars1h : c.candles1h);
+      c.candles4h = (tf === '4h') ? mainBars.slice() : (bars4h && bars4h.length ? bars4h : c.candles4h);
       if (c.price === null) {
         c.price = mainBars[mainBars.length - 1].c;
         c.lastTickTs = Date.now();
@@ -3864,6 +3994,7 @@ function connectBinFut() {
       paramSet.add(`${l}@kline_5m`);
       paramSet.add(`${l}@kline_15m`);
       paramSet.add(`${l}@kline_1h`);
+      paramSet.add(`${l}@kline_4h`);
     });
     const params = Array.from(paramSet);
     for (let i = 0; i < params.length; i += 20) {
@@ -3899,6 +4030,7 @@ function connectBinFut() {
         if (k.i === '5m') upsertCandle(c.candles5m, bar, 220);
         if (k.i === '15m') upsertCandle(c.candles15m, bar, 220);
         if (k.i === '1h') upsertCandle(c.candles1h, bar, 220);
+        if (k.i === '4h') upsertCandle(c.candles4h, bar, 220);
         if (k.i === state.tf && (c.src === 'binfut' || Date.now() - c.lastBybTs > 3500)) {
           const isNew = upsertCandle(c.candles, bar, 240);
           applyLivePrice(sym, bar.c, 'binfut');
@@ -3973,6 +4105,7 @@ function connectBybit() {
         argSet.add(`kline.5.${m.sym}`);
         argSet.add(`kline.15.${m.sym}`);
         argSet.add(`kline.60.${m.sym}`);
+        argSet.add(`kline.240.${m.sym}`);
         argSet.add(`publicTrade.${m.sym}`);
       }
     });
@@ -4017,6 +4150,7 @@ function connectBybit() {
           if (iv === '5' && (c.src === 'bybit' || Date.now() - c.lastBinTs > 3500)) upsertCandle(c.candles5m, bar, 220);
           if (iv === '15' && (c.src === 'bybit' || Date.now() - c.lastBinTs > 3500)) upsertCandle(c.candles15m, bar, 220);
           if (iv === '60' && (c.src === 'bybit' || Date.now() - c.lastBinTs > 3500)) upsertCandle(c.candles1h, bar, 220);
+          if (iv === '240' && (c.src === 'bybit' || Date.now() - c.lastBinTs > 3500)) upsertCandle(c.candles4h, bar, 220);
           if (iv === tfToBybit(state.tf) && (c.src === 'bybit' || Date.now() - c.lastBinTs > 3500)) {
             const isNew = upsertCandle(c.candles, bar, 240);
             applyLivePrice(sym, bar.c, 'bybit');
@@ -4660,6 +4794,7 @@ function renderRightTab() {
           <label><input type="checkbox" id="rmBtcShield" ${r.btcShieldEnabled?'checked':''} onchange="updateRiskFromUI()"> BTC-Щит для альткоїнів при r ≥ ${r.btcCorrThresh} (блок входу проти BTC)</label>
           <label><input type="checkbox" id="rmBtcAutoExit" ${r.btcAutoExit?'checked':''} onchange="updateRiskFromUI()"> Екстрений авто-вихід альткоїна лише при обвалі/пампі BTC ≥3.5% (4б) / ≥2.2% (15м)</label>
           <label><input type="checkbox" id="rmNewsPause" ${r.newsPause?'checked':''} onchange="updateRiskFromUI()"> Новинна пауза (&gt;3.2×ATR)</label>
+          <label><input type="checkbox" id="rmNewsReaction" ${r.newsReactionEnabled!==false?'checked':''} onchange="updateRiskFromUI()"> 📰 Реакція ШІ на новини (блок проти FUD/памп-новин + захист угод)</label>
         </div>
         <div class="rm-stat-list" style="margin-top:8px">
           <div class="rm-stat-row"><span>Денний PnL (${rt.dayKey}):</span><b class="${rt.dailyPnlUsd>=0?'up':'down'}">${rt.dailyPnlUsd>=0?'+':''}$${rt.dailyPnlUsd.toFixed(2)} (${rt.dailyPnlPct.toFixed(2)}%)</b></div>
@@ -4669,7 +4804,38 @@ function renderRightTab() {
     `;
   } else if (state.tab === 'neural') {
     const imp = nn.importance(), maxI = Math.max(...imp.map(Math.abs), 0.5), m = nn.meta;
-    box.innerHTML = `
+    const nw = state.news;
+    const nwColor = nw.reactionMode === 'BLOCK_LONG_FUD' || nw.reactionMode === 'BEAR_BIAS' ? '#fca5a5'
+                  : nw.reactionMode === 'BLOCK_SHORT_BULL' || nw.reactionMode === 'BULL_BIAS' ? '#6ee7b7'
+                  : nw.reactionMode === 'CAUTION_MACRO' ? '#fcd34d' : '#93c5fd';
+    const newsCardHtml = `
+      <div class="strat-card" style="border-color:rgba(59,130,246,0.55);background:linear-gradient(180deg,rgba(59,130,246,0.12) 0%,rgba(15,24,46,0.96) 100%);">
+        <div style="font-weight:800;color:${nwColor};margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;gap:6px;">
+          <span>📰 Новини ринку & Реакція ШІ (F&G: ${nw.fng})</span>
+          <button class="btn on-cyan" style="padding:2px 6px;font-size:9.3px;" onclick="refreshMarketNews(true)">🔄 Оновити</button>
+        </div>
+        <div style="font-size:10px;color:#e2e8f0;background:rgba(5,8,17,0.65);border:1px solid var(--border);border-radius:5px;padding:5px 7px;margin-bottom:6px;line-height:1.38;">
+          <b>Режим ШІ:</b> ${nw.reactionSummary}<br>
+          <span style="font-family:var(--mono);font-size:9.2px;color:var(--txt-dim);">Макро: ${(nw.macroSentiment>=0?'+':'')+(nw.macroSentiment*100).toFixed(0)}% • FUD: ${(nw.fudRiskScore*100).toFixed(0)}% • BULL: ${(nw.pumpHypeScore*100).toFixed(0)}%</span>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;max-height:165px;overflow-y:auto;">
+          ${(nw.headlines && nw.headlines.length) ? nw.headlines.slice(0, 7).map(h => {
+            const bCol = h.sentiment === 'CRITICAL_FUD' ? '#ef4444' : h.sentiment === 'BEAR' ? '#f97316' : h.sentiment === 'BULL' ? '#10b981' : h.sentiment === 'MACRO' ? '#f59e0b' : '#64748b';
+            const bTxt = h.sentiment === 'CRITICAL_FUD' ? '🔴 FUD' : h.sentiment === 'BEAR' ? '🔻 BEAR' : h.sentiment === 'BULL' ? '🟢 BULL' : h.sentiment === 'MACRO' ? '🟡 MACRO' : '⚪ INFO';
+            const cTags = (h.coins || ['ALL']).map(x => x.replace('USDT','')).join(',');
+            const minsAgo = h.ts ? Math.max(1, Math.round((Date.now() - h.ts) / 60000)) : 0;
+            return `<div style="padding:4.5px 6px;border-radius:5px;background:rgba(5,8,17,0.58);border-left:2.5px solid ${bCol};font-size:9.8px;line-height:1.32;">
+              <div style="display:flex;justify-content:space-between;font-family:var(--mono);font-size:8.8px;margin-bottom:2px;color:var(--txt-dim);">
+                <span style="color:${bCol};font-weight:800;">${bTxt} (${h.impact}) • ${cTags}</span>
+                <span>${h.source || ''} • ${minsAgo > 0 ? minsAgo + 'хв' : ''}</span>
+              </div>
+              <div style="color:#e2e8f0;">${h.title}</div>
+            </div>`;
+          }).join('') : '<div style="font-size:10px;color:var(--txt-dim);text-align:center;padding:8px;">Завантаження новин ринку...</div>'}
+        </div>
+      </div>
+    `;
+    box.innerHTML = newsCardHtml + `
       <div class="strat-card">
         <div style="font-weight:800;color:#6ee7b7;margin-bottom:5px;display:flex;justify-content:space-between">
           <span>🧠 Ultra Deep Adam MLP (20 → 64 → 32 → 16 → 1)</span>
@@ -4788,6 +4954,8 @@ function updateRiskFromUI() {
   state.risk.btcShieldEnabled = document.getElementById('rmBtcShield').checked;
   state.risk.btcAutoExit = document.getElementById('rmBtcAutoExit').checked;
   state.risk.newsPause = document.getElementById('rmNewsPause').checked;
+  const nrEl = document.getElementById('rmNewsReaction');
+  if (nrEl) state.risk.newsReactionEnabled = nrEl.checked;
   saveRiskState(); updateAllBtcCouplings(); renderCoins(); renderRightTab();
 }
 function selectCoin(sym) { state.selected = sym; renderCoins(); renderMetricsAndLower(); drawChart(); renderRightTab(); }
@@ -5010,7 +5178,7 @@ async function boot() {
   });
   window.addEventListener('online', () => reconnectAllFeeds());
 
-  addLog('Запуск Azymut 1.24 (5 монет: BTC, ETH, SOL, HYPE, XRP • Вшиті 100k OOS профілі • Конвексний 🚀 Тренд-ER + BTC-Щит).', 'SYS', 'ok');
+  addLog('Запуск Azymut 1.25 (5 монет: BTC, ETH, SOL, HYPE, XRP • Вшиті 100k OOS профілі • Конвексний 🚀 Тренд-ER + BTC-Щит).', 'SYS', 'ok');
   renderCoins(); renderRightTab();
 
   setInterval(() => {
@@ -5038,14 +5206,16 @@ async function boot() {
     COINS.forEach(m => evaluateCoinLive(m.sym, 'tick'));
   }, 4000);
   setInterval(() => { COINS.forEach(m => fetchOiAndFunding(m.sym)); }, 25000);
+  refreshMarketNews(false);
+  setInterval(() => { refreshMarketNews(false); }, 180000);
 }
 
 /* ============================================================================
    12. PORTABLE AI + APK TRANSFER & PLAY-STORE-STYLE IN-APP AUTO-UPDATER
    ============================================================================ */
 const updaterState = {
-  versionName: '1.24',
-  versionCode: 25,
+  versionName: '1.25',
+  versionCode: 27,
   repo: 'vysochak1-collab/Azymut',
   latestApkUrl: '',
   latestVersion: '',
@@ -5235,7 +5405,7 @@ const SYNTH_ARCHETYPES = [
   { id: 'trap_vs_btc_crash', win: false, tag: 'Пастка',   title: 'Альткоїн проти обвалу BTC',             desc: 'Локальний сетап по альту, але BTC падає (r > 0.75) — ринок потягне позицію по стопу.' },
   { id: 'clean_pullback_3m', win: true,  tag: 'Відкат',   title: 'Здоровий відкат за трендом + 3m вхід',  desc: 'Спокійний відкат до EMA20/50 без перегріву RSI, точний розворот на 3m та повернення L/S.' },
   { id: 'trap_fomo_top',     win: false, tag: 'Пастка',   title: 'Перегрітий FOMO-вхід на піку',          desc: 'Вхід після 5+ свічок підряд (RSI екстремум), відрив від EMA20, ΔL/S вже падає.' },
-  { id: 'clean_range_2c',    win: true,  tag: 'Закол+2св',title: 'Боковик: Закол + 2 свічки (нижня пол.)',desc: 'Хибний пробій межі боковика з обʼємом, 1-ша + 2-га зелена свічка, стоп за тінню, високий R:R.' },
+  { id: 'clean_range_2c',    win: true,  tag: 'BOS+2св',  title: 'Боковик: BOS за межу (2+ св.) + розворот',desc: 'Вихід 2+ свічками за межі боковика (BOS) на обʼємі, 1-ша + 2-га свічка розвороту (CHoCH), стоп за тінню.' },
   { id: 'trap_late_2c',      win: false, tag: 'Пастка',   title: 'Запізнілий Закол+2св у стелю боковика', desc: '2 свічки завеликі — ціна вже під протилежною стінкою боковика, R:R зламаний.' }
 ];
 
@@ -5865,6 +6035,163 @@ function renderTrainingTabHtml() {
       </div>
     </div>
   `;
+}
+
+/* ============================================================================
+   14. LIVE MARKET NEWS COLLECTOR & AI REACTION ENGINE (SYNCED WITH KOTLIN + DIRECT API)
+   ============================================================================ */
+const NEWS_KW_CRIT_BEAR = ['hack', 'hacked', 'exploit', 'drained', 'stolen', 'insolvency', 'bankrupt', 'sec sues', 'lawsuit', 'crypto ban', 'delist', 'depeg', 'halted', 'arrested', 'emergency rate hike', 'tariff', 'war escalat', 'sanctions', 'cpi hotter', 'inflation surge', 'massive outflow', 'liquidation cascade', 'rug pull', 'fraud', 'crash'];
+const NEWS_KW_MOD_BEAR  = ['bearish', 'selloff', 'sell-off', 'outflow', 'hawkish', 'rate hike', 'rejection', 'delay', 'investigation', 'fud', 'plunge', 'tumbles', 'drops', 'slump', 'dump'];
+const NEWS_KW_CRIT_BULL = ['etf approved', 'spot etf', 'approves etf', 'rate cut', 'fed cuts', 'cpi cooler', 'dovish', 'strategic reserve', 'bitcoin reserve', 'sec drops', 'wins lawsuit', 'record inflow', 'institutional buy', 'treasury buys', 'major partnership', 'buyback'];
+const NEWS_KW_MOD_BULL  = ['etf', 'approved', 'partnership', 'adoption', 'listing', 'upgrade', 'institutional', 'inflow', 'bullish', 'breakout', 'record high', 'rally', 'surges', 'soars'];
+const NEWS_KW_MACRO     = ['fomc', 'powell', 'federal reserve', 'fed ', 'cpi', 'ppi', 'nfp', 'payroll', 'interest rate', 'inflation', 'recession', 'trump', 'tariff', 'treasury', 'sec '];
+
+function classifyNewsHeadlineJs(title, tagsStr, source, tsMs) {
+  const txt = ((title || '') + ' ' + (tagsStr || '')).toLowerCase();
+  const cBear = NEWS_KW_CRIT_BEAR.filter(k => txt.includes(k)).length;
+  const mBear = NEWS_KW_MOD_BEAR.filter(k => txt.includes(k)).length;
+  const cBull = NEWS_KW_CRIT_BULL.filter(k => txt.includes(k)).length;
+  const mBull = NEWS_KW_MOD_BULL.filter(k => txt.includes(k)).length;
+  const isMacro = NEWS_KW_MACRO.some(k => txt.includes(k));
+
+  const coins = [];
+  if (txt.includes('bitcoin') || txt.includes('btc')) coins.push('BTCUSDT');
+  if (txt.includes('ethereum') || txt.includes('eth ') || txt.includes('ether ')) coins.push('ETHUSDT');
+  if (txt.includes('solana') || txt.includes('sol ')) coins.push('SOLUSDT');
+  if (txt.includes('hyperliquid') || txt.includes('hype')) coins.push('HYPEUSDT');
+  if (txt.includes('ripple') || txt.includes('xrp')) coins.push('XRPUSDT');
+  if (!coins.length) coins.push('ALL');
+
+  const bScore = cBear * 38 + mBear * 18;
+  const uScore = cBull * 38 + mBull * 18;
+  let sentiment = 'NEUTRAL', impact = 25;
+  if (cBear > 0 && bScore >= uScore) { sentiment = 'CRITICAL_FUD'; impact = Math.min(99, Math.max(72, 68 + bScore + (isMacro ? 12 : 0))); }
+  else if (bScore > uScore && bScore >= 18) { sentiment = 'BEAR'; impact = Math.min(86, Math.max(45, 42 + bScore + (isMacro ? 10 : 0))); }
+  else if (uScore > bScore && uScore >= 18) { sentiment = 'BULL'; impact = Math.min(96, Math.max(48, 45 + uScore + (isMacro ? 10 : 0))); }
+  else if (isMacro) { sentiment = 'MACRO'; impact = 74; }
+
+  const urgent = (sentiment === 'CRITICAL_FUD' && impact >= 76) || (sentiment === 'BULL' && cBull > 0 && impact >= 80) || (sentiment === 'MACRO' && impact >= 74);
+  return { title: (title || '').slice(0, 140), source: (source || 'News').slice(0, 20), sentiment, impact, coins, ts: tsMs || Date.now(), urgent };
+}
+
+function getCoinNewsContext(sym) {
+  const nw = state.news || {};
+  const coinS = (nw.coinSentiment && typeof nw.coinSentiment[sym] === 'number') ? nw.coinSentiment[sym] : 0;
+  const effSent = Math.max(-1, Math.min(1, (nw.macroSentiment || 0) * 0.55 + coinS * 0.45));
+  const now = Date.now();
+  const urgent = (nw.headlines || []).find(h =>
+    h.urgent && (now - (h.ts || 0)) <= 45 * 60000 &&
+    ((h.coins || []).includes('ALL') || (h.coins || []).includes(sym) || (h.coins || []).includes('BTCUSDT'))
+  ) || null;
+  return { effSent, mode: nw.reactionMode || 'NEUTRAL', summary: nw.reactionSummary || '', urgent };
+}
+
+function updateNewsAiPillUi() {
+  const el = document.getElementById('newsAiPill');
+  if (!el) return;
+  const nw = state.news;
+  if (nw.reactionMode === 'BLOCK_LONG_FUD') {
+    el.className = 'pill pill-err'; el.textContent = `📰 FUD! Блок LONG (F&G ${nw.fng})`;
+  } else if (nw.reactionMode === 'BLOCK_SHORT_BULL') {
+    el.className = 'pill pill-live'; el.textContent = `📰 BULL! Блок SHORT (F&G ${nw.fng})`;
+  } else if (nw.reactionMode === 'CAUTION_MACRO') {
+    el.className = 'pill pill-warn'; el.textContent = `📰 МАКРО (F&G ${nw.fng})`;
+  } else if (nw.reactionMode === 'BEAR_BIAS') {
+    el.className = 'pill pill-err'; el.textContent = `📰 Новини: BEAR (F&G ${nw.fng})`;
+  } else if (nw.reactionMode === 'BULL_BIAS') {
+    el.className = 'pill pill-live'; el.textContent = `📰 Новини: BULL (F&G ${nw.fng})`;
+  } else {
+    el.className = 'pill pill-cyan'; el.textContent = `📰 Новини: ⚪ OK (F&G ${nw.fng})`;
+  }
+}
+
+async function refreshMarketNews(manual = false) {
+  try {
+    // 1. Спочатку пробуємо забрати свіжий збір від фонового Kotlin-сервісу
+    if (!manual && window.AndroidBridge && typeof AndroidBridge.getNewsIntelJson === 'function') {
+      const raw = AndroidBridge.getNewsIntelJson();
+      if (raw && raw.length > 30) {
+        const j = JSON.parse(raw);
+        if (j && Array.isArray(j.headlines) && j.headlines.length > 0 && (Date.now() - (j.updatedAt || 0) < 4 * 60000)) {
+          Object.assign(state.news, j);
+          updateNewsAiPillUi();
+          if (state.tab === 'neural') renderRightTab();
+          return;
+        }
+      }
+    }
+
+    // 2. Прямий запит до CryptoCompare News + Fear & Greed (працює і в додатку, і в браузері)
+    const [fngRes, newsRes] = await Promise.all([
+      fetchJson('https://api.alternative.me/fng/?limit=1', 5000).catch(() => null),
+      fetchJson('https://min-api.cryptocompare.com/data/v2/news/?lang=EN', 6500).catch(() => null)
+    ]);
+
+    const fng = parseInt(fngRes?.data?.[0]?.value) || state.news.fng || 50;
+    const rawItems = Array.isArray(newsRes?.Data) ? newsRes.Data.slice(0, 25) : [];
+    const headlines = rawItems.map(it =>
+      classifyNewsHeadlineJs(it.title, (it.tags || '') + ' ' + (it.categories || ''), it.source, (it.published_on || Math.floor(Date.now() / 1000)) * 1000)
+    ).sort((a, b) => (b.urgent - a.urgent) || (b.impact - a.impact) || (b.ts - a.ts));
+
+    let negW = 0, posW = 0;
+    const coinS = { BTCUSDT: 0, ETHUSDT: 0, SOLUSDT: 0, HYPEUSDT: 0, XRPUSDT: 0 };
+    const now = Date.now();
+    for (const h of headlines) {
+      const ageMin = Math.max(1, (now - h.ts) / 60000);
+      const rec = ageMin <= 30 ? 1.6 : ageMin <= 90 ? 1.15 : ageMin <= 240 ? 0.75 : 0.40;
+      const w = (h.impact / 100) * rec;
+      const applyC = (delta) => {
+        if (h.coins.includes('ALL')) Object.keys(coinS).forEach(k => coinS[k] += delta * 0.65);
+        else h.coins.forEach(c => { if (coinS[c] !== undefined) coinS[c] += delta; });
+      };
+      if (h.sentiment === 'CRITICAL_FUD') { negW += w * 1.45; applyC(-0.45 * rec); }
+      else if (h.sentiment === 'BEAR') { negW += w * 0.85; applyC(-0.22 * rec); }
+      else if (h.sentiment === 'BULL') { posW += w * 1.05; applyC(+0.28 * rec); }
+    }
+    Object.keys(coinS).forEach(k => { coinS[k] = Math.max(-1, Math.min(1, coinS[k])); });
+
+    const fud = Math.min(1, negW / 3.8);
+    const hype = Math.min(1, posW / 3.8);
+    const macroSentiment = Math.max(-1, Math.min(1, ((fng - 50) / 50) * 0.25 + (hype - fud) * 0.75));
+    const urgent = headlines.find(h => h.urgent && (now - h.ts) <= 60 * 60000) || null;
+
+    let reactionMode = 'NEUTRAL', reactionSummary = `⚪ Новинний фон нейтральний (F&G: ${fng})`;
+    if (fud >= 0.62 || urgent?.sentiment === 'CRITICAL_FUD') {
+      reactionMode = 'BLOCK_LONG_FUD';
+      reactionSummary = '🔴 КРИТИЧНИЙ FUD — ШІ блокує LONG, посилює SHORT та захищає відкриті лонги';
+    } else if (hype >= 0.62 || (urgent?.sentiment === 'BULL' && urgent.impact >= 82)) {
+      reactionMode = 'BLOCK_SHORT_BULL';
+      reactionSummary = '🟢 СИЛЬНИЙ ПОЗИТИВ — ШІ блокує SHORT, посилює LONG та захищає шорти';
+    } else if (urgent?.sentiment === 'MACRO') {
+      reactionMode = 'CAUTION_MACRO';
+      reactionSummary = '🟡 МАКРО-ПОДІЯ (Fed/CPI/FOMC) — підвищений фільтр входу (≥64%)';
+    } else if (macroSentiment <= -0.28) {
+      reactionMode = 'BEAR_BIAS';
+      reactionSummary = '🔻 Негативний новинний фон — пріоритет SHORT';
+    } else if (macroSentiment >= 0.28) {
+      reactionMode = 'BULL_BIAS';
+      reactionSummary = '🔺 Позитивний новинний фон — пріоритет LONG';
+    }
+
+    Object.assign(state.news, {
+      fng, macroSentiment, fudRiskScore: fud, pumpHypeScore: hype,
+      reactionMode, reactionSummary, coinSentiment: coinS, headlines, updatedAt: now
+    });
+    updateNewsAiPillUi();
+
+    if (urgent && urgent.title !== state.news.lastUrgentTitle) {
+      state.news.lastUrgentTitle = urgent.title;
+      addLog(`📰 ВАЖЛИВА НОВИНА [${urgent.coins.map(x=>x.replace('USDT','')).join(',')}]: ${urgent.title} → ${reactionSummary}`, 'NEWS-AI', urgent.sentiment === 'CRITICAL_FUD' ? 'err' : urgent.sentiment === 'BULL' ? 'ok' : 'warn');
+    } else if (manual) {
+      addLog(`📰 Новини оновлено (${headlines.length} статей, F&G ${fng}): ${reactionSummary}`, 'NEWS-AI', 'info');
+    }
+
+    // Негайно перевіряємо відкриті угоди користувача на реакцію ШІ
+    state.signals.filter(s => s.status === 'ACTIVE' && s.userEntered).forEach(s => evaluatePriorityTradeWatchdog(s));
+    if (state.tab === 'neural') renderRightTab();
+  } catch (e) {
+    if (manual) addLog(`Помилка завантаження новин: ${e.message}`, 'NEWS-AI', 'warn');
+  }
 }
 
 boot();

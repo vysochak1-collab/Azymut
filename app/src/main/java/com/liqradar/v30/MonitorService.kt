@@ -36,6 +36,7 @@ class MonitorService : Service() {
     private val profiler = StrategyProfiler()
     private val activeSignals = ConcurrentHashMap<String, TradeSignal>()
     private val lastAlertTime = ConcurrentHashMap<String, Long>()
+    private var lastUrgentNewsTitle: String = ""
     private var wakeLock: PowerManager.WakeLock? = null
 
     private var reloadReceiverRegistered = false
@@ -75,7 +76,7 @@ class MonitorService : Service() {
             setReferenceCounted(false)
             acquire()
         }
-        startForeground(1, buildNotification("Azymut 1.24 • Закол + 2 свічки", "Активний моніторинг 5 монет (5m / 15m / 1h)"))
+        startForeground(1, buildNotification("Azymut 1.25 • 4h + Новини ШІ", "Моніторинг 5 монет (5m / 15m / 1h / 4h) + Новини"))
         if (!reloadReceiverRegistered) {
             try {
                 val aiFilter = IntentFilter().apply {
@@ -116,6 +117,28 @@ class MonitorService : Service() {
             while (isActive) {
                 try {
                     val intel = NewsSentimentEngine.getIntelAsync()
+                    // Авто-сповіщення при виході важливої новини, що впливає на ринок
+                    val urgNews = intel.urgentAlert
+                    if (urgNews != null && urgNews.title != lastUrgentNewsTitle) {
+                        val lastN = lastAlertTime["URGENT_NEWS"] ?: 0L
+                        if (System.currentTimeMillis() - lastN > 12 * 60 * 1000L) {
+                            lastUrgentNewsTitle = urgNews.title
+                            lastAlertTime["URGENT_NEWS"] = System.currentTimeMillis()
+                            val coinsStr = urgNews.affectedCoins.joinToString(", ") { it.removeSuffix("USDT") }
+                            val badge = when (urgNews.sentiment) {
+                                "CRITICAL_FUD" -> "🔴 КРИТИЧНИЙ FUD"
+                                "BULL" -> "🟢 СИЛЬНИЙ BULL"
+                                else -> "🟡 МАКРО-НОВИНА"
+                            }
+                            notifySignal("📰 $badge ($coinsStr)", "${urgNews.title} • ${intel.reactionSummary}")
+                            val tgNews = "📰 <b>$badge [$coinsStr]</b> (${urgNews.source})
+" +
+                                    "${urgNews.title}
+" +
+                                    "🤖 <b>Реакція ШІ:</b> ${intel.reactionSummary}"
+                            ExchangeClient.sendTelegram(prefs.tgToken, prefs.tgChatId, tgNews)
+                        }
+                    }
 
                     val snapshots = coroutineScope {
                         ExchangeClient.WATCHLIST.map { symbol ->
@@ -141,7 +164,7 @@ class MonitorService : Service() {
                                         (openSig.direction == "SHORT" && snap.consensusPrice <= openSig.takeProfit1)
                                 val hitSl = (openSig.direction == "LONG" && snap.consensusPrice <= openSig.stopLoss) ||
                                         (openSig.direction == "SHORT" && snap.consensusPrice >= openSig.stopLoss)
-                                val revReason = QuantEngine.checkSharpReversalExit(openSig, snap)
+                                val revReason = QuantEngine.checkSharpReversalExit(openSig, snap, intel)
 
                                 if (hitTp || hitSl || revReason != null) {
                                     val isWin = if (hitTp) true else if (hitSl) false else {
@@ -203,7 +226,7 @@ class MonitorService : Service() {
                         for (sig in newSignals) {
                             val sigKey = "${sig.symbol}|${sig.timeframe}|${sig.strategy.name}"
                             val lastTime = lastAlertTime[sigKey] ?: 0L
-                            val cooldownMs = when (sig.timeframe) { "5m" -> 15 * 60 * 1000L; "15m" -> 30 * 60 * 1000L; else -> 75 * 60 * 1000L }
+                            val cooldownMs = when (sig.timeframe) { "5m" -> 15 * 60 * 1000L; "15m" -> 30 * 60 * 1000L; "1h" -> 75 * 60 * 1000L; else -> 180 * 60 * 1000L }
                             if (activeSignals.containsKey("${sig.symbol}|${sig.timeframe}")) continue
                             if (System.currentTimeMillis() - lastTime > cooldownMs) {
                                 activeSignals["${sig.symbol}|${sig.timeframe}"] = sig
@@ -233,6 +256,7 @@ class MonitorService : Service() {
                         val activeDir = activeSignals["$symbol|5m"]?.direction
                             ?: activeSignals["$symbol|15m"]?.direction
                             ?: activeSignals["$symbol|1h"]?.direction
+                            ?: activeSignals["$symbol|4h"]?.direction
                             ?: "SCAN"
 
                         val cObj = JSONObject()
@@ -265,6 +289,8 @@ class MonitorService : Service() {
                     st.put("fng", intel.fearGreedIndex)
                     st.put("fudRisk", intel.fudRiskScore)
                     st.put("macro", intel.macroSentiment)
+                    st.put("newsMode", intel.reactionMode)
+                    st.put("newsSummary", intel.reactionSummary)
                     st.put("stopHunt", prefs.stopHuntEnabled)
                     st.put("coins", statusCoins)
                     prefs.lastStatusJson = st.toString()
