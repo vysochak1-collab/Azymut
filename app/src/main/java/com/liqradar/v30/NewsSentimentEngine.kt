@@ -31,6 +31,9 @@ data class MarketIntel(
     val reactionSummary: String = "Новинний фон спокійний"
 ) {
     fun getCoinEffectiveSentiment(symbol: String): Double {
+        if (lastUpdatedMs > 0L && System.currentTimeMillis() - lastUpdatedMs > 60 * 60 * 1000L) {
+            return 0.0
+        }
         val coinS = coinSentiment[symbol] ?: 0.0
         return (macroSentiment * 0.55 + coinS * 0.45).coerceIn(-1.0, 1.0)
     }

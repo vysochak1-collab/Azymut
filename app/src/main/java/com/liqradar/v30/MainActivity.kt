@@ -3,6 +3,7 @@ package com.liqradar.v30
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.BroadcastReceiver
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -11,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.PowerManager
+import android.provider.MediaStore
 import android.provider.Settings
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
@@ -197,6 +199,74 @@ class MainActivity : AppCompatActivity() {
         } catch (_: Exception) {}
     }
 
+    private fun saveToDownloadsIfSupported(fileName: String, mimeType: String, content: String): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
+        return try {
+            val values = ContentValues().apply {
+                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(MediaStore.Downloads.MIME_TYPE, mimeType)
+                put(MediaStore.Downloads.IS_PENDING, 1)
+            }
+            val resolver = contentResolver
+            val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return false
+            resolver.openOutputStream(uri)?.use { os ->
+                os.write(content.toByteArray(Charsets.UTF_8))
+            }
+            values.clear()
+            values.put(MediaStore.Downloads.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun exportTradeAuditInternal(uiSignalsJson: String) {
+        ioScope.launch {
+            try {
+                val (vName, vCode) = AppUpdater.getInstalledVersion(this@MainActivity)
+                val (auditJson, auditCsv) = prefs.buildAuditExportFiles(vName, vCode, uiSignalsJson)
+                val stamp = SimpleDateFormat("yyyy-MM-dd_HHmm", Locale.getDefault()).format(Date())
+                val jsonName = "Azymut_Trade_Audit_${stamp}.json"
+                val csvName = "Azymut_Trade_Audit_${stamp}.csv"
+
+                val savedDlJson = saveToDownloadsIfSupported(jsonName, "application/json", auditJson)
+                val savedDlCsv = saveToDownloadsIfSupported(csvName, "text/csv", auditCsv)
+
+                val shareDir = File(cacheDir, "share").apply { mkdirs() }
+                val jsonFile = File(shareDir, jsonName).apply { writeText(auditJson, Charsets.UTF_8) }
+                val csvFile = File(shareDir, csvName).apply { writeText(auditCsv, Charsets.UTF_8) }
+
+                val jsonUri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", jsonFile)
+                val csvUri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", csvFile)
+                val uris = ArrayList<Uri>().apply { add(jsonUri); add(csvUri) }
+
+                val dlNote = if (savedDlJson || savedDlCsv) "Збережено в Завантаження (Downloads) + відкрито меню передачі!" else "Готово до збереження/передачі!"
+                val safeMsg = JSONObject.quote(dlNote)
+                evalJs("window.onAuditExportDone && window.onAuditExportDone(true, $safeMsg);")
+
+                runOnUiThread {
+                    try {
+                        val shareIntent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                            type = "*/*"
+                            putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                            putExtra(Intent.EXTRA_SUBJECT, "Azymut v$vName — Повний Аудит Угод (Індикатори + Патерни)")
+                            putExtra(Intent.EXTRA_TEXT, "Повний журнал усіх сигналів (TAKEN + SHADOW) з індикаторами, патернами та статусами ЗАЙШОВ/НЕ ЗАЙШОВ.")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(Intent.createChooser(shareIntent, "Зберегти або Надіслати Аудит Угод (JSON + CSV)"))
+                    } catch (e: Exception) {
+                        val err = JSONObject.quote("Файли збережено в Downloads, помилка меню: ${e.message}")
+                        evalJs("window.onAuditExportDone && window.onAuditExportDone(true, $err);")
+                    }
+                }
+            } catch (e: Exception) {
+                val err = JSONObject.quote("Помилка експорту аудиту: ${e.message}")
+                evalJs("window.onAuditExportDone && window.onAuditExportDone(false, $err);")
+            }
+        }
+    }
+
     private fun shareExperienceInternal(includeApk: Boolean, latestWebViewBrainJson: String) {
         ioScope.launch {
             try {
@@ -274,6 +344,32 @@ class MainActivity : AppCompatActivity() {
 
         @JavascriptInterface
         fun getNewsIntelJson(): String = NewsSentimentEngine.cachedIntel.toJson()
+
+        @JavascriptInterface
+        fun exportTradeAuditReport(uiSignalsJson: String): Boolean {
+            exportTradeAuditInternal(uiSignalsJson)
+            return true
+        }
+
+        @JavascriptInterface
+        fun getAuditSummaryJson(): String = prefs.getAuditSummaryJson()
+
+        @JavascriptInterface
+        fun recordUiAuditSignal(auditJson: String): Boolean {
+            return try {
+                if (auditJson.isNotBlank()) prefs.appendAuditRecord(JSONObject(auditJson))
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun markBgSignalClosed(sigId: String, status: String, exitPrice: Double, pnlPct: Double) {
+            if (sigId.isNotBlank()) {
+                prefs.markSignalClosedInHistory(sigId, status.ifBlank { "ЗАКРИТИ" }, exitPrice, pnlPct)
+            }
+        }
 
         @JavascriptInterface
         fun getBgSignalsJson(): String = prefs.signalsHistoryJson

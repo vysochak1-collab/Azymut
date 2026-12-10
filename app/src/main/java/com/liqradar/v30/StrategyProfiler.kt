@@ -28,6 +28,10 @@ class StrategyProfiler {
         val st = stats.getOrPut(k) { StratStat() }
         synchronized(st) {
             if (isWin) st.wins++ else st.losses++
+            if (st.wins + st.losses > 36) {
+                st.wins = maxOf(1, st.wins / 2)
+                st.losses = maxOf(1, st.losses / 2)
+            }
         }
     }
 

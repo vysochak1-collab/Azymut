@@ -24,7 +24,11 @@ data class TradeSignal(
     val exchangesOnline: Int,
     val timestampMs: Long,
     val isPrepareAlert: Boolean = false,
-    val entryCandleOpen: Double = 0.0
+    val entryCandleOpen: Double = 0.0,
+    val origStopLoss: Double = stopLoss,
+    val indicatorsJson: String = "{}",
+    val patterns: List<String> = emptyList(),
+    val blockReason: String = ""
 )
 
 data class FvgZone(
@@ -254,7 +258,7 @@ object QuantEngine {
         val volRatio = if (avgVol > 0.0) curr.volume / avgVol else 1.0
         val deltaRatio = if (curr.volume > 0.0) ((2.0 * curr.takerBuyVol - curr.volume) / curr.volume) else 0.0
         val body = abs(curr.close - curr.open)
-        val rDist = abs(sig.entryPrice - sig.stopLoss).coerceAtLeast(atr * 0.5)
+        val rDist = abs(sig.entryPrice - sig.origStopLoss).coerceAtLeast(atr * 0.5)
         val curMove = if (sig.direction == "LONG") (snap.consensusPrice - sig.entryPrice) else (sig.entryPrice - snap.consensusPrice)
         val curR = curMove / rDist
         val swLo5 = klines.dropLast(1).takeLast(5).minOf { it.low }
@@ -277,6 +281,10 @@ object QuantEngine {
             else -> snap.oiDelta4hPct
         }
         val prevCandle = klines[klines.size - 2]
+        val tfStepMs = when (sig.timeframe) { "5m" -> 5 * 60_000L; "15m" -> 15 * 60_000L; "1h" -> 60 * 60_000L; else -> 4 * 60 * 60_000L }
+        val barsElapsed = (System.currentTimeMillis() - sig.timestampMs) / tfStepMs
+        val maxStaleBars = when (sig.timeframe) { "5m" -> 18L; "15m" -> 16L; "1h" -> 14L; else -> 12L }
+        val staleChopExit = barsElapsed >= maxStaleBars && curR < 0.35
 
         return if (sig.direction == "LONG") {
             val structBreak = curr.close < ema20 && curr.close < swLo5 && curr.close < curr.open
@@ -289,6 +297,7 @@ object QuantEngine {
                 structBreak && flowAgainst && curR <= -0.35 -> "Злам структури (нижче EMA20 і лоу 5 св.) + продажі по потоку"
                 deltaDivTop -> "Дивергенція VolΔ (${"%+.0f".format(deltaRatio * 100)}%) + вихід OI (${"%+.2f".format(tfOiDelta)}%) на піку (+${"%.1f".format(curR)}R)"
                 profitProtect -> "Фіксація профіту (+${"%.1f".format(curR)}R): вихід капіталу (OI↓) + пробій EMA20"
+                staleChopExit -> "Тайм-аут боковика (${barsElapsed} св. без імпульсу, ${"%+.2f".format(curR)}R)"
                 else -> null
             }
         } else {
@@ -302,6 +311,7 @@ object QuantEngine {
                 structBreak && flowAgainst && curR <= -0.35 -> "Злам структури (вище EMA20 і хая 5 св.) + покупки по потоку"
                 deltaDivBot -> "Дивергенція VolΔ (${"%+.0f".format(deltaRatio * 100)}%) + вихід OI (${"%+.2f".format(tfOiDelta)}%) на дні (+${"%.1f".format(curR)}R)"
                 profitProtect -> "Фіксація профіту (+${"%.1f".format(curR)}R): вихід капіталу (OI↓) + пробій EMA20"
+                staleChopExit -> "Тайм-аут боковика (${barsElapsed} св. без імпульсу, ${"%+.2f".format(curR)}R)"
                 else -> null
             }
         }
@@ -340,7 +350,42 @@ object QuantEngine {
                     else -> btcSnap.klines4h
                 }
             } else emptyList()
-            val sig = analyzeTimeframe(snap, tf, tfCode, klines, bias3m, bias1h, bias4h, bias1d, intel, nn, profiler, stopHuntEnabled, btcBias, btcK)
+            val sig = analyzeTimeframe(snap, tf, tfCode, klines, bias3m, bias1h, bias4h, bias1d, intel, nn, profiler, stopHuntEnabled, btcBias, btcK, includeBlocked = false)
+            if (sig != null) signals.add(sig)
+        }
+        return signals
+    }
+
+    fun analyzeMultiTimeframeAll(
+        snap: MultiExchangeMTFSnapshot,
+        intel: MarketIntel,
+        nn: NeuralNet,
+        profiler: StrategyProfiler,
+        stopHuntEnabled: Boolean,
+        btcBias: Double = 0.0,
+        btcSnap: MultiExchangeMTFSnapshot? = null
+    ): List<TradeSignal> {
+        val signals = mutableListOf<TradeSignal>()
+        val bias1d = calcTrendBias(snap.klines1d)
+        val bias4h = calcTrendBias(snap.klines4h)
+        val bias1h = calcTrendBias(snap.klines1h)
+        val bias3m = calcTrendBias(snap.klines3m)
+        val tfMap = listOf(
+            Triple("5m", snap.klines5m, -0.5),
+            Triple("15m", snap.klines15m, -0.25),
+            Triple("1h", snap.klines1h, 0.25),
+            Triple("4h", snap.klines4h, 0.75)
+        )
+        for ((tf, klines, tfCode) in tfMap) {
+            val btcK = if (btcSnap != null) {
+                when (tf) {
+                    "5m" -> btcSnap.klines5m
+                    "15m" -> btcSnap.klines15m
+                    "1h" -> btcSnap.klines1h
+                    else -> btcSnap.klines4h
+                }
+            } else emptyList()
+            val sig = analyzeTimeframe(snap, tf, tfCode, klines, bias3m, bias1h, bias4h, bias1d, intel, nn, profiler, stopHuntEnabled, btcBias, btcK, includeBlocked = true)
             if (sig != null) signals.add(sig)
         }
         return signals
@@ -360,9 +405,14 @@ object QuantEngine {
         profiler: StrategyProfiler,
         stopHuntEnabled: Boolean,
         btcBias: Double = 0.0,
-        btcKlines: List<Candle> = emptyList()
+        btcKlines: List<Candle> = emptyList(),
+        includeBlocked: Boolean = false
     ): TradeSignal? {
         if (klines.size < 35) return null
+        val utcCal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC"))
+        val utcHour = utcCal.get(java.util.Calendar.HOUR_OF_DAY)
+        val utcMin = utcCal.get(java.util.Calendar.MINUTE)
+        val utcDow = utcCal.get(java.util.Calendar.DAY_OF_WEEK) // 1=Sun, 6=Fri, 7=Sat
         val tfDurMs = when (tf) {
             "5m" -> 5 * 60_000L
             "15m" -> 15 * 60_000L
@@ -422,6 +472,7 @@ object QuantEngine {
         }
 
         val curr = activeWindow.last()
+        val atrPct = if (curr.close > 0.0) atr / curr.close else 0.0
         val rsi = calcRsi(activeWindow, 14)
         val poc = calcVolumeProfilePoc(activeWindow.takeLast(30))
         val avgVol = activeWindow.takeLast(21).dropLast(1).map { it.volume }.average()
@@ -441,32 +492,13 @@ object QuantEngine {
         val direction = bestCandidate.direction
         val dirSignVal = if (direction == "LONG") 1.0 else -1.0
 
-        // ЖОРСТКИЙ BTC-ЩИТ (Кореляція Пірсона 30 свічок — для всіх альткоїнів КРІМ HYPE)
         val isBtc = snap.symbol == "BTCUSDT"
         val isHype = snap.symbol == "HYPEUSDT"
         val btcCorr = if (isBtc) 1.0 else if (isHype) 0.0 else calcBtcCorrelation30(closedKlines, btcKlines)
         val btcTfBias = if (btcKlines.size >= 25) calcTrendBias(btcKlines) else btcBias
         val btcShock = if (btcKlines.size >= 5) calcBtcShockPct(btcKlines) else 0.0
-        if (!isBtc && !isHype && btcCorr >= 0.55) {
-            val btc1hLimit = if (tf == "5m" || tf == "15m") 0.22 else 0.38
-            if (direction == "LONG" && (btcTfBias <= -0.35 || btcBias <= -btc1hLimit || btcShock <= -1.35)) return null
-            if (direction == "SHORT" && (btcTfBias >= 0.35 || btcBias >= btc1hLimit || btcShock >= 1.35)) return null
-        }
-        // Захист 5m/15m угод від входу проти вираженого тренду старшого 1H таймфрейму самої монети
-        if (tf == "5m" || tf == "15m") {
-            if (direction == "LONG" && htf1hBias <= -0.32) return null
-            if (direction == "SHORT" && htf1hBias >= 0.32) return null
-        }
-
-        // РЕАКЦІЯ ШІ НА РИНКОВІ НОВИНИ (блокує вхід проти термінових FUD/памп-новин)
         val effectiveNewsSent = intel.getCoinEffectiveSentiment(snap.symbol)
         val urgentCoinNews = intel.getUrgentForCoin(snap.symbol)
-        if (direction == "LONG" && (intel.reactionMode == "BLOCK_LONG_FUD" || urgentCoinNews?.sentiment == "CRITICAL_FUD" || effectiveNewsSent <= -0.55)) {
-            return null
-        }
-        if (direction == "SHORT" && (intel.reactionMode == "BLOCK_SHORT_BULL" || (urgentCoinNews != null && urgentCoinNews.sentiment == "BULL" && urgentCoinNews.impactScore >= 82) || effectiveNewsSent >= 0.55)) {
-            return null
-        }
 
         val htfAlign = calcAlignment(direction, tf, htf1hBias, htf4hBias, htf1dBias)
         val (liveBullFvg, liveBearFvg) = findNearestFvg(closedKlines.takeLast(31), atr)
@@ -489,13 +521,51 @@ object QuantEngine {
         )
 
         val rawNnProb = nn.predict(features)
-        // Коригуємо впевненість ШІ залежно від узгодженості з новинами (+8% за новинами, -10% проти)
         val newsDirAlign = effectiveNewsSent * dirSignVal
         val newsProbAdj = (newsDirAlign * 0.12).coerceIn(-0.10, 0.10)
         val nnProb = (rawNnProb + newsProbAdj).coerceIn(0.05, 0.98)
-        // Для раннього входу всередині свічки (реальний час) або при макро-події поріг ШІ вищий (64%), на закритті свічки — 58%
-        val minProbGate = if (useLiveBar || intel.reactionMode == "CAUTION_MACRO") 0.64 else 0.58
-        if (nn.pretrainCompleted && nnProb < minProbGate) return null
+        val minProbGate = when {
+            tf == "5m" -> 0.72
+            useLiveBar || intel.reactionMode == "CAUTION_MACRO" -> 0.65
+            else -> 0.59
+        }
+
+        // Збираємо причину фільтрації (якщо є) для тіньового трекінгу та аудиту всіх сигналів
+        var filterReason = ""
+        val nearFunding = ((utcHour == 7 || utcHour == 15 || utcHour == 23) && utcMin >= 56) ||
+                          ((utcHour == 0 || utcHour == 8 || utcHour == 16) && utcMin <= 2)
+        val isWeekendUtc = (utcDow == java.util.Calendar.SATURDAY || utcDow == java.util.Calendar.SUNDAY)
+        val btc1hLimit = if (tf == "5m" || tf == "15m") 0.16 else 0.35
+
+        if (snap.maxDivergencePct > 0.45 || abs(snap.spotFuturesSpreadPct) > 0.40) {
+            filterReason = "Тонкий стакан/Спред"
+        } else if ((tf == "5m" || tf == "15m") && nearFunding) {
+            filterReason = "Передфандинг UTC"
+        } else if ((tf == "5m" || tf == "15m") && utcHour >= 22) {
+            filterReason = "Пізній вечір >22 UTC"
+        } else if ((tf == "5m" && atrPct < 0.0017) || (tf == "15m" && atrPct < 0.0028)) {
+            filterReason = "Низький ATR (${"%.2f".format(atrPct * 100)}%)"
+        } else if (isWeekendUtc && (tf == "5m" || tf == "15m") && (volRatio < 1.35 || abs(deltaRatio) < 0.16)) {
+            filterReason = "Вихідний флет"
+        } else if (utcDow == java.util.Calendar.FRIDAY && utcHour >= 15 &&
+            ((direction == "LONG" && htf1hBias < 0.0) || (direction == "SHORT" && htf1hBias > 0.0))) {
+            filterReason = "П'ятниця >15 UTC проти 1H"
+        } else if (!isBtc && !isHype && btcCorr >= 0.55 &&
+            ((direction == "LONG" && (btcTfBias <= -0.30 || btcBias <= -btc1hLimit || btcShock <= -1.35)) ||
+             (direction == "SHORT" && (btcTfBias >= 0.30 || btcBias >= btc1hLimit || btcShock >= 1.35)))) {
+            filterReason = "BTC-Щит (r=${"%.2f".format(btcCorr)})"
+        } else if ((tf == "5m" || tf == "15m") &&
+            ((direction == "LONG" && htf1hBias <= -0.22) || (direction == "SHORT" && htf1hBias >= 0.22))) {
+            filterReason = "1H-Щит"
+        } else if ((direction == "LONG" && (intel.reactionMode == "BLOCK_LONG_FUD" || urgentCoinNews?.sentiment == "CRITICAL_FUD" || effectiveNewsSent <= -0.55)) ||
+                   (direction == "SHORT" && (intel.reactionMode == "BLOCK_SHORT_BULL" || (urgentCoinNews != null && urgentCoinNews.sentiment == "BULL" && urgentCoinNews.impactScore >= 82) || effectiveNewsSent >= 0.55))) {
+            filterReason = "Новини FUD/BULL"
+        } else if ((direction == "LONG" && snap.fundingRate >= 0.00085) || (direction == "SHORT" && snap.fundingRate <= -0.00085)) {
+            filterReason = "Екстр. фандинг"
+        } else if (nn.pretrainCompleted && nnProb < minProbGate) {
+            filterReason = "ШІ ${(nnProb * 100).toInt()}% < ${(minProbGate * 100).toInt()}%"
+        }
+        if (filterReason.isNotEmpty() && !includeBlocked) return null
 
         var finalScore = bestCandidate.baseScore
         if (htfAlign > 0.30) finalScore += 7
@@ -569,6 +639,53 @@ object QuantEngine {
         val confTag = "Vol ${"%.1f".format(volRatio)}x • VolΔ${"%+.0f".format(deltaRatio * 100)}%$oiPart"
         val htfLabel = "$htfTag • $btcTag$newsTag$htfFvgTag$notePart • $confTag"
 
+        val patternTags = mutableListOf<String>()
+        when (bestCandidate.strategy) {
+            StrategyType.RANGE_BREAK_TRAP -> {
+                if (bestCandidate.note.contains("Squeeze", ignoreCase = true)) patternTags.add("BB_SQUEEZE_BREAK")
+                else if (bestCandidate.note.contains("EMA10", ignoreCase = true)) patternTags.add("EMA10_OI_PULLBACK")
+                else patternTags.add("RANGE_BREAK_OI_VOL")
+            }
+            StrategyType.TRAPPED_SWEEP -> patternTags.add("TRAPPED_LIQ_SWEEP")
+            StrategyType.FVG_IMBALANCE -> patternTags.add(if (direction == "LONG") "FVG_BULL_PULLBACK" else "FVG_BEAR_PULLBACK")
+            StrategyType.RANGE_2C_SWEEP -> patternTags.add("BOS_2C_SWEEP_CHOCH")
+        }
+        if (liveFvgScore >= 0.5) patternTags.add("NEAR_FVG_ZONE")
+        if (htfFvgTag.contains("У 4H FVG")) patternTags.add("INSIDE_4H_FVG")
+        else if (htfFvgTag.contains("4H FVG→")) patternTags.add("4H_FVG_MAGNET")
+        if (htfAlign > 0.25) patternTags.add("HTF_ALIGNED")
+        if (!isBtc && !isHype && btcCorr >= 0.55) patternTags.add("BTC_COUPLED")
+        if (useLiveBar) patternTags.add("LIVE_BAR_ENTRY")
+
+        val indJsonObj = org.json.JSONObject().apply {
+            put("rsi14", Math.round(rsi * 100.0) / 100.0)
+            put("volRatio", Math.round(volRatio * 100.0) / 100.0)
+            put("volDeltaPct", Math.round(deltaRatio * 10000.0) / 100.0)
+            put("oiChgPct", Math.round(snap.oiChgPct * 100.0) / 100.0)
+            put("oiDeltaTfPct", Math.round(tfOiDelta * 100.0) / 100.0)
+            put("obImbalancePct", Math.round(snap.orderbookImbalance * 10000.0) / 100.0)
+            put("aggLsRatio", Math.round(snap.aggLsRatio * 1000.0) / 1000.0)
+            put("aggLsDelta", Math.round(snap.aggLsDelta * 1000.0) / 1000.0)
+            put("fundingPct", Math.round(snap.fundingRate * 100000.0) / 1000.0)
+            put("atrPct", Math.round(atrPct * 10000.0) / 100.0)
+            put("spreadPct", Math.round(snap.spotFuturesSpreadPct * 1000.0) / 1000.0)
+            put("maxDivPct", Math.round(snap.maxDivergencePct * 1000.0) / 1000.0)
+            put("btcCorr", Math.round(btcCorr * 100.0) / 100.0)
+            put("btc1hBias", Math.round(btcBias * 100.0) / 100.0)
+            put("htf1hBias", Math.round(htf1hBias * 100.0) / 100.0)
+            put("htf4hBias", Math.round(htf4hBias * 100.0) / 100.0)
+            put("htf1dBias", Math.round(htf1dBias * 100.0) / 100.0)
+            put("htfAlign", Math.round(htfAlign * 100.0) / 100.0)
+            put("entry3mBias", Math.round(entry3mBias * 100.0) / 100.0)
+            put("aiProbPct", Math.round(nnProb * 1000.0) / 10.0)
+            put("quantScore", finalScore.coerceAtMost(99))
+            put("exchangesOnline", snap.exchangesOnline)
+            put("newsSentiment", Math.round(effectiveNewsSent * 100.0) / 100.0)
+            put("newsMode", intel.reactionMode)
+            put("fng", intel.fearGreedIndex)
+            put("note", bestCandidate.note)
+        }
+
         return TradeSignal(
             symbol = snap.symbol,
             timeframe = tf,
@@ -585,7 +702,11 @@ object QuantEngine {
             features = features,
             exchangesOnline = snap.exchangesOnline,
             timestampMs = System.currentTimeMillis(),
-            entryCandleOpen = curr.open
+            entryCandleOpen = curr.open,
+            origStopLoss = sl,
+            indicatorsJson = indJsonObj.toString(),
+            patterns = patternTags,
+            blockReason = filterReason
         )
     }
 
@@ -699,8 +820,8 @@ object QuantEngine {
         // АНТИ-ПЕРЕГРІВ FUNDING + ШОРТ-СКВІЗ БЕЗ ПАЛИВА
         val fundingOverheatLong = fundingRate >= 0.00035 && deltaRatio < 0.10
         val fundingOverheatShort = fundingRate <= -0.00035 && deltaRatio > -0.10
-        val squeezeExhaustLong = oiChgPct <= -0.35 && curr.close > curr.open && rsi > 62.0
-        val squeezeExhaustShort = oiChgPct <= -0.35 && curr.close < curr.open && rsi < 38.0
+        val squeezeExhaustLong = oiChgPct <= -0.20 && curr.close > curr.open && rsi > 55.0
+        val squeezeExhaustShort = oiChgPct <= -0.20 && curr.close < curr.open && rsi < 45.0
 
         // АНТИ-FOMO фільтр (пом'якшено при чистому виході зі стиснення BB Squeeze!)
         val distEma20Atr = abs(curr.close - ema20) / atr
@@ -848,25 +969,25 @@ object QuantEngine {
             }
         }
 
-        // 3. СТРАТЕГІЯ «М'ЯКИЙ FVG-ВІДКАТ» (SOL 15m кейс: без вимоги пробійного Vol 1.3x, перевіряємо ВСІ активні FVG, 2-свічкова реакція!)
+        // 3. СТРАТЕГІЯ «FVG-ВІДКАТ + ПОТІК» (глибина занурення >=40% зони + VolΔ >=12% + реальний приріст OIΔ або дисбаланс стакана)
         val allFvgs = findAllActiveFvgs(window, atr, 110)
         val tappedBullFvg = allFvgs.firstOrNull { z ->
             z.dir == "LONG" &&
-                min(curr.low, prev.low) <= z.high - (z.high - z.low) * 0.25 &&
-                curr.close >= z.low && curr.close <= z.high + atr * 0.35
+                min(curr.low, prev.low) <= z.high - (z.high - z.low) * 0.40 &&
+                curr.close >= z.low && curr.close <= z.high + atr * 0.25
         }
         val tappedBearFvg = allFvgs.firstOrNull { z ->
             z.dir == "SHORT" &&
-                max(curr.high, prev.high) >= z.low + (z.high - z.low) * 0.25 &&
-                curr.close <= z.high && curr.close >= z.low - atr * 0.35
+                max(curr.high, prev.high) >= z.low + (z.high - z.low) * 0.40 &&
+                curr.close <= z.high && curr.close >= z.low - atr * 0.25
         }
 
-        val fvgReactLong = (curr.close > curr.open && bodyPct >= 0.30 || lowerWick >= 0.35) &&
-            (deltaRatio >= 0.08 || (curr.volume >= prev.volume * 0.90 && curr.close > prev.close)) &&
-            (oiChgPct >= 0.0 || obImbalance >= 0.08 || macdCur >= 0.0)
-        val fvgReactShort = (curr.close < curr.open && bodyPct >= 0.30 || upperWick >= 0.35) &&
-            (deltaRatio <= -0.08 || (curr.volume >= prev.volume * 0.90 && curr.close < prev.close)) &&
-            (oiChgPct >= 0.0 || obImbalance <= -0.08 || macdCur <= 0.0)
+        val fvgReactLong = (curr.close > curr.open && bodyPct >= 0.34 || lowerWick >= 0.38) &&
+            deltaRatio >= 0.12 && (volRatio >= 0.85 || curr.volume > prev.volume) &&
+            (oiChgPct >= 0.05 || obImbalance >= 0.10) && macdCur >= -0.05
+        val fvgReactShort = (curr.close < curr.open && bodyPct >= 0.34 || upperWick >= 0.38) &&
+            deltaRatio <= -0.12 && (volRatio >= 0.85 || curr.volume > prev.volume) &&
+            (oiChgPct >= 0.05 || obImbalance <= -0.10) && macdCur <= 0.05
 
         if (!fomoLong && !knifeLongTrap && tappedBullFvg != null && fvgReactLong) {
             val nearEma = abs(tappedBullFvg.eq - ema10) <= atr * 0.9 || abs(tappedBullFvg.eq - ema20) <= atr * 0.9
@@ -894,7 +1015,7 @@ object QuantEngine {
             val isLong2c = c1.close > c1.open && c2.close > c2.open && c2.close > c1.close
             val isShort2c = c1.close < c1.open && c2.close < c2.open && c2.close < c1.close
 
-            if ((isLong2c && !fomoLong) || (isShort2c && !fomoShort)) {
+            if (er14 >= 0.22 && ((isLong2c && !fomoLong && !knifeLongTrap) || (isShort2c && !fomoShort && !knifeShortTrap))) {
                 var best2c: CandidateSetup? = null
                 for (devLen in 3..6) {
                     val boxEndEx = window.size - devLen

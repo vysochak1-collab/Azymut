@@ -179,7 +179,8 @@ object ExchangeClient {
             klineCache[key] = CachedKlines(fresh, now)
             return fresh
         }
-        return cached?.data ?: emptyList()
+        val maxKlineStaleMs = maxOf(ttlMs * 6, 300_000L)
+        return if (cached != null && now - cached.ts <= maxKlineStaleMs) cached.data else emptyList()
     }
 
     suspend fun fetchDeepHistoryKlines(
@@ -295,7 +296,8 @@ object ExchangeClient {
             oiHistCache[key] = Pair(fresh, now)
             return fresh
         }
-        return cached?.first
+        val maxOiStaleMs = maxOf(ttlMs * 4, 180_000L)
+        return if (cached != null && now - cached.second <= maxOiStaleMs) cached.first else null
     }
 
     private fun fetchBinanceOiDeltaPct(symbol: String, period: String): Double? {

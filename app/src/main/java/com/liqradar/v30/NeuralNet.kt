@@ -58,6 +58,7 @@ class NeuralNet(
     private var vb4 = 0.0
 
     private var adamStep: Int = 0
+    private var sessionAdamStep: Int = 0
 
     // Схема 80/20: загальна ємність 10 000 = до 8 000 реальних (80%) + мінімум 2 000 якір симуляції (20%)
     private val totalCapacity = 10000
@@ -100,6 +101,7 @@ class NeuralNet(
         b3 = DoubleArray(h3Size)
         b4 = 0.0
         adamStep = 0
+        sessionAdamStep = 0
     }
 
     private fun act(x: Double): Double = if (x > 0.0) x else 0.02 * x
@@ -165,6 +167,7 @@ class NeuralNet(
     @Synchronized
     fun trainOnOutcome(features: DoubleArray, target: Double, lr: Double = 0.0025, countLive: Boolean = true) {
         if (features.size != inputSize) return
+        if (features.none { kotlin.math.abs(it) > 1e-6 }) return
 
         stepAdam(features, target, lr)
         totalSamplesTrained++
@@ -174,7 +177,12 @@ class NeuralNet(
             if (target >= 0.5) wins++ else losses++
 
             if (realBuffer.size >= maxRealMemory) {
-                realBuffer.removeFirst()
+                var rWins = 0
+                for (m in realBuffer) if (m.target >= 0.5) rWins++
+                val rLosses = realBuffer.size - rWins
+                val dropWin = rWins > rLosses
+                val evIdx = realBuffer.indexOfFirst { if (dropWin) it.target >= 0.5 else it.target < 0.5 }
+                if (evIdx >= 0) realBuffer.removeAt(evIdx) else realBuffer.removeFirst()
             }
             realBuffer.addLast(TradeMemory(features.copyOf(), target, isReal = true))
 
@@ -187,19 +195,26 @@ class NeuralNet(
             stepAdam(features, target, lr * 1.45)
             stepAdam(features, target, lr * 0.90)
 
-            // Динамічний стратифікований Replay (плавно переходить до 80% реальних / 20% симуляції)
+            // Місячний анти-перекіс Replay: балансуємо 50/50 Win/Loss з реального досвіду + якір симуляції
             val totalReplay = 24
-            val realRatio = if (realBuffer.isEmpty()) 0.0 else (realBuffer.size.toDouble() / (realBuffer.size + simBuffer.size)).coerceIn(0.30, 0.80)
-            val realReplayCount = if (realBuffer.isEmpty()) 0 else (totalReplay * realRatio).toInt().coerceIn(4, 19)
-            val simReplayCount = if (simBuffer.isEmpty()) 0 else (totalReplay - realReplayCount).coerceAtLeast(4)
+            val realWins = realBuffer.filter { it.target >= 0.5 }
+            val realLosses = realBuffer.filter { it.target < 0.5 }
+            val hasBothClasses = realWins.isNotEmpty() && realLosses.isNotEmpty()
+            val realRatio = if (!hasBothClasses) 0.15 else (realBuffer.size.toDouble() / (realBuffer.size + simBuffer.size)).coerceIn(0.30, 0.75)
+            val realReplayCount = if (realBuffer.isEmpty()) 0 else (totalReplay * realRatio).toInt().coerceIn(2, 18)
+            val simReplayCount = if (simBuffer.isEmpty()) 0 else (totalReplay - realReplayCount).coerceAtLeast(6)
 
             for (k in 0 until realReplayCount) {
-                val sample = realBuffer[rnd.nextInt(realBuffer.size)]
-                stepAdam(sample.features, sample.target, lr * 0.65)
+                val sample = if (hasBothClasses) {
+                    if (k % 2 == 0) realWins[rnd.nextInt(realWins.size)] else realLosses[rnd.nextInt(realLosses.size)]
+                } else {
+                    realBuffer[rnd.nextInt(realBuffer.size)]
+                }
+                stepAdam(sample.features, sample.target, lr * 0.55)
             }
             for (k in 0 until simReplayCount) {
                 val sample = simBuffer[rnd.nextInt(simBuffer.size)]
-                stepAdam(sample.features, sample.target, lr * 0.30)
+                stepAdam(sample.features, sample.target, lr * 0.35)
             }
         } else {
             simSamplesTrained++
@@ -230,12 +245,13 @@ class NeuralNet(
 
     private fun stepAdam(features: DoubleArray, target: Double, lr: Double) {
         adamStep++
+        sessionAdamStep++
         val beta1 = 0.9
         val beta2 = 0.999
         val eps = 1e-8
         val l2 = 0.00018
-        val bc1 = 1.0 - beta1.pow(adamStep.coerceAtMost(5000))
-        val bc2 = 1.0 - beta2.pow(adamStep.coerceAtMost(5000))
+        val bc1 = 1.0 - beta1.pow(sessionAdamStep.coerceAtMost(5000))
+        val bc2 = 1.0 - beta2.pow(sessionAdamStep.coerceAtMost(5000))
 
         val z1 = DoubleArray(h1Size)
         val a1 = DoubleArray(h1Size)
@@ -276,7 +292,7 @@ class NeuralNet(
         }
         mb4 = beta1 * mb4 + (1.0 - beta1) * dz4
         vb4 = beta2 * vb4 + (1.0 - beta2) * dz4 * dz4
-        b4 -= lr * (mb4 / bc1) / (sqrt(vb4 / bc2) + eps)
+        b4 = (b4 - lr * (mb4 / bc1) / (sqrt(vb4 / bc2) + eps)).coerceIn(-0.85, 0.85)
 
         val dz3 = DoubleArray(h3Size) { m -> (da3[m] * dAct(z3[m])).coerceIn(-1.5, 1.5) }
         val da2 = DoubleArray(h2Size)
@@ -378,7 +394,8 @@ class NeuralNet(
             wins = obj.optInt("wins", 0)
             losses = obj.optInt("losses", 0)
             adamStep = obj.optInt("adamStep", 0)
-            b4 = obj.optDouble("b4", 0.0)
+            b4 = obj.optDouble("b4", 0.0).coerceIn(-0.85, 0.85)
+            sessionAdamStep = 0
             fun readArr(key: String, dst: DoubleArray) {
                 val arr = obj.getJSONArray(key)
                 for (i in 0 until minOf(dst.size, arr.length())) dst[i] = arr.getDouble(i)
@@ -429,6 +446,7 @@ class NeuralNet(
                 val fArr = item.getJSONArray("f")
                 if (fArr.length() == inputSize) {
                     val f = DoubleArray(inputSize) { idx -> fArr.getDouble(idx) }
+                    if (f.none { kotlin.math.abs(it) > 1e-6 }) continue
                     val isReal = item.optInt("r", 0) == 1
                     val mem = TradeMemory(f, item.getDouble("t"), isReal)
                     if (isReal && realBuffer.size < maxRealMemory) realBuffer.addLast(mem)

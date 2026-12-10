@@ -2,7 +2,7 @@
 <html lang="uk"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Azymut 1.26 • 5-Coin Pro Edition (Боковик/Upthrust + Засаджені)</title>
+<title>Azymut 1.29 • 5-Coin Pro Edition (Боковик/Upthrust + Засаджені)</title>
 <style>
 
   :root {
@@ -500,7 +500,7 @@
   <div class="brand">
     <div class="logo">
       <div class="logo-badge">◈</div>
-      <span>Azymut 1.26</span>
+      <span>Azymut 1.29</span>
     </div>
     <span class="pill pill-live" id="liveFeedPill">● WS LIVE • 0.1s (7700)</span>
     <span class="pill pill-live" id="btcRegimePill">BTC: ПАМП 🚀</span>
@@ -523,7 +523,7 @@
     <button class="btn on-green" id="btnTgModal" onclick="openTgModal()">✈️ TG: ON</button>
     <button class="btn on-purple" id="btnUpdateModal" onclick="openUpdateModal()" title="Перевірити та встановити оновлення програми">⬆️ Оновл.</button>
     <button class="btn on-purple" id="btnTrainMode" onclick="toggleTrainingMode()" title="Режим спеціального навчання ШІ на синтетичних ситуаціях ринку">🎓 Полігон ШІ</button>
-    <button class="btn" onclick="exportSignalsCsv()">📥 CSV</button>
+    <button class="btn on-purple" onclick="exportSignalsCsv()" title="Скачати повний аудит усіх сигналів (TAKEN + SHADOW) з індикаторами та патернами у JSON + CSV">📥 Аудит ШІ</button>
     <button class="btn on-cyan" onclick="reconnectAllFeeds()" title="Перепідключити WebSocket та оновити дані">🔄 Оновити</button>
     <button class="btn on-green" onclick="forceAnalyzeAll()">🔎 Скан</button>
     <button class="btn" onclick="resetNeuralNet()" title="Скинути ШІ та профілі">↺</button>
@@ -885,7 +885,7 @@
 <!-- FOOTER -->
 <footer class="footer">
   <div>
-    <b>Azymut 1.26 (5 монет):</b> BTC, ETH, SOL, HYPE, XRP із вшитими 100k OOS переможцями (PF 1.66+ / +102%) • Конвексна 🚀 Тренд-ER (Kaufman ER + 2-фазний вихід EMA20/Don10) • BTC-Щит • WakeLock.
+    <b>Azymut 1.29 (5 монет):</b> BTC, ETH, SOL, HYPE, XRP із вшитими 100k OOS переможцями (PF 1.66+ / +102%) • Конвексна 🚀 Тренд-ER (Kaufman ER + 2-фазний вихід EMA20/Don10) • BTC-Щит • WakeLock.
   </div>
   <div id="footerClock" style="font-family:var(--mono)">06.12.2026, 19:10:27</div>
 </footer>
@@ -1722,18 +1722,35 @@ function recordClosedTradeRisk(netPnlPct, notionalUsd, isLoss) {
   return pnlUsd;
 }
 
+window.onAuditExportDone = function(ok, msg) {
+  addLog(msg || (ok ? 'Аудит угод збережено!' : 'Помилка експорту аудиту'), 'AUDIT', ok ? 'ok' : 'err');
+  if (ok) {
+    try { alert('📥 ' + msg); } catch {}
+  } else {
+    try { alert('⚠️ ' + msg); } catch {}
+  }
+};
+
 function exportSignalsCsv() {
+  if (window.AndroidBridge && typeof AndroidBridge.exportTradeAuditReport === 'function') {
+    addLog('📥 Формую повний аудит угод (індикатори + патерни + TAKEN/SHADOW) у JSON та CSV...', 'AUDIT', 'info');
+    try {
+      AndroidBridge.exportTradeAuditReport(JSON.stringify(state.signals || []));
+      return;
+    } catch (e) {
+      addLog('Помилка нативного експорту: ' + e.message, 'AUDIT', 'err');
+    }
+  }
   if (!state.signals.length) { alert('Журнал сигналів поки порожній.'); return; }
-  const h = ['Time','Coin','Dir','Strategy','Status','Entry','SL','ExitRule','NetPnL%','PositionUSD','RiskUSD','Reason'];
+  const h = ['Time','Coin','TF','Dir','Strategy','Status','Entry','SL','TP1','ExitRule','NetPnL%','AI%','Reason'];
   const rows = state.signals.map(s => [
-    s.time, s.sym, s.dir, `"${s.strategy}"`, s.status,
-    s.entry, s.sl, `"${s.exitRule || ''}"`, s.pnlPct.toFixed(3),
-    (s.sizing?.notionalUsd || 0).toFixed(0), (s.sizing?.riskUsd || 0).toFixed(2),
-    `"${(s.reason || '').replace(/"/g, "'")}"`
+    s.time, s.sym, s.tf || state.tf, s.dir, `"${s.strategy}"`, s.status,
+    s.entry, s.sl, s.tpTarget || 0, `"${s.exitRule || ''}"`, (s.pnlPct || 0).toFixed(3),
+    s.aiConfPct || 50, `"${(s.reason || '').replace(/"/g, "'")}"`
   ].join(','));
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([[h.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' }));
-  a.download = `azymut_1_26_journal_${new Date().toISOString().slice(0,10)}.csv`;
+  a.href = URL.createObjectURL(new Blob(['\uFEFF' + [h.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' }));
+  a.download = `azymut_1_29_audit_${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
 }
 
@@ -1843,7 +1860,7 @@ async function sendTelegram(text, isTest = false) {
     return false;
   }
 }
-function testTelegram() { saveTgConfig(); sendTelegram(`✅ <b>Azymut 1.26 (Box-Trap + Засаджені)</b> підключено!`, true); }
+function testTelegram() { saveTgConfig(); sendTelegram(`✅ <b>Azymut 1.29 (Box-Trap + Засаджені)</b> підключено!`, true); }
 
 
 
@@ -3253,6 +3270,9 @@ function closeLiveSignal(s, exitPrice, statusLabel, exitWhy = '') {
   const rawMove = s.dir === 'LONG' ? ((exitPrice - s.entry) / s.entry) * 100 : ((s.entry - exitPrice) / s.entry) * 100;
   const finalNetPct = rawMove - fee;
   s.pnlPct = finalNetPct; s.closedPrice = exitPrice; s.status = statusLabel;
+  if (s.id && window.AndroidBridge && typeof AndroidBridge.markBgSignalClosed === 'function') {
+    try { AndroidBridge.markBgSignalClosed(s.id, statusLabel || 'ЗАКРИТИ', exitPrice || 0, finalNetPct); } catch {}
+  }
   const isWin = finalNetPct > 0;
   const pnlUsd = recordClosedTradeRisk(finalNetPct, s.sizing?.notionalUsd, !isWin);
   nn.trainLive(s.features, isWin ? 1.0 : 0.0, s.userEntered ? 'manual' : 'live');
@@ -3368,6 +3388,41 @@ function emitSignalEntry(sym, chosenStrat, chosenParam, chosenEv, isIndependent,
   if (state.signals.length > 100) state.signals.pop();
   state.cooldowns[coolKey] = now;
   saveSignals();
+  if (window.AndroidBridge && typeof AndroidBridge.recordUiAuditSignal === 'function') {
+    try {
+      const indSnap = c.ind || {};
+      const bcSnap = c.btcCoupling || {};
+      const pats = [];
+      if (chosenStrat === 'liq_sweep') pats.push('TRAPPED_LIQ_SWEEP');
+      else if (chosenStrat === 'fvg_imbalance') pats.push(chosenEv.dir === 'LONG' ? 'FVG_BULL_PULLBACK' : 'FVG_BEAR_PULLBACK');
+      else if (chosenStrat === 'range_2c_sweep') pats.push('BOS_2C_SWEEP_CHOCH');
+      else pats.push('RANGE_BREAK_OI_VOL');
+      if ((chosenEv.reason || '').includes('4H FVG')) pats.push('4H_FVG_MAGNET');
+      if (bcSnap.coupled) pats.push('BTC_COUPLED');
+      const uiAudit = {
+        id: sig.id, ts: now, timeUtc: new Date(now).toISOString().replace('T', ' ').slice(0, 19),
+        symbol: sym, tf: tfTag, dir: chosenEv.dir, strategy: chosenStrat, strategyName: sig.strategy,
+        taken: true, blockReason: '', source: 'UI',
+        entry: sig.entry, origSl: sig.origSl, sl: sig.sl, tp1: sig.tpTarget || 0, tp2: 0,
+        beActive: false, status: 'ACTIVE', hitResult: 'АКТИВНИЙ', hit: null,
+        outcomeR: 0, pnlPct: 0, mfeR: 0, maeR: 0, durationMin: 0, closedPrice: 0, closedAt: 0,
+        reason: sig.reason || '', patterns: pats,
+        indicators: {
+          rsi14: +(indSnap.rsi14 || 50).toFixed(2),
+          volRatio: +(indSnap.volRatio || 1).toFixed(2),
+          volDeltaPct: +((indSnap.volDeltaR || 0) * 100).toFixed(2),
+          oiDeltaTfPct: +(c.oiChgPct || 0).toFixed(2),
+          obImbalancePct: +(((c.obImbalance || 0.5) - 0.5) * 200).toFixed(2),
+          fundingPct: +((c.fundingRate || 0) * 100).toFixed(4),
+          atrPct: +((indSnap.atr14 && sig.entry ? (indSnap.atr14 / sig.entry) * 100 : 0)).toFixed(3),
+          btcCorr: +(bcSnap.corr30 || 0).toFixed(2),
+          htf1hBias: +(indSnap.htf1hDir || 0),
+          aiProbPct: confPct
+        }
+      };
+      AndroidBridge.recordUiAuditSignal(JSON.stringify(uiAudit));
+    } catch {}
+  }
 
   beep(chosenEv.dir === 'LONG' ? 'long' : 'short');
   addLog(`${dot} СИГНАЛ ${c.meta.short} [${tfTag}] ${chosenEv.dir} (${confPct}%) — ${STRAT_CATALOG[chosenStrat].short} | Вхід ${fp(sym, chosenEv.entry)}`, 'SIGNAL', confColor === 'green' ? 'ok' : confColor === 'yellow' ? 'warn' : 'err');
@@ -4894,10 +4949,22 @@ function renderRightTab() {
     `;
   } else if (state.tab === 'signals') {
     const bgCount = state.signals.filter(x => x.fromBg).length;
+    let auditTxt = '';
+    if (window.AndroidBridge && typeof AndroidBridge.getAuditSummaryJson === 'function') {
+      try {
+        const as = JSON.parse(AndroidBridge.getAuditSummaryJson() || '{}');
+        if (as && as.total > 0) {
+          auditTxt = ` • Аудит: <b>${as.total}</b> (взято ${as.taken}/${as.takenWinRatePct}%, тінь ${as.shadow}/${as.shadowWinRatePct}%)`;
+        }
+      } catch {}
+    }
     const syncBar = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;padding:5px 7px;background:rgba(6,182,212,0.10);border:1px solid rgba(6,182,212,0.35);border-radius:6px;margin-bottom:2px;">
-        <span style="font-size:10px;color:#67e8f9;font-family:var(--mono);">📲 Сигналів: <b>${state.signals.length}</b> (з фону: <b>${bgCount}</b>)</span>
-        <button class="btn on-cyan" style="padding:3px 7px;font-size:9.8px;" onclick="syncBgSignalsFromAndroid(true)">🔄 Підтягнути фонові</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px;padding:5px 7px;background:rgba(6,182,212,0.10);border:1px solid rgba(6,182,212,0.35);border-radius:6px;margin-bottom:2px;">
+        <span style="font-size:9.8px;color:#67e8f9;font-family:var(--mono);">📲 Сигналів: <b>${state.signals.length}</b> (фон: <b>${bgCount}</b>)${auditTxt}</span>
+        <div style="display:flex;gap:4px;">
+          <button class="btn on-purple" style="padding:3px 7px;font-size:9.5px;" onclick="exportSignalsCsv()">📥 Скачати Аудит (JSON+CSV)</button>
+          <button class="btn on-cyan" style="padding:3px 7px;font-size:9.5px;" onclick="syncBgSignalsFromAndroid(true)">🔄 Фон</button>
+        </div>
       </div>
     `;
     if (!state.signals.length) {
@@ -5355,17 +5422,31 @@ function syncBgSignalsFromAndroid(manual = false) {
       if (bg.type === 'PREP') continue;
       const ex = byId.get(bg.id);
       if (ex) {
-        // Оновлюємо статус, якщо фоновий сервіс уже закрив сигнал по TP/SL/Розвороту
+        // Синхронізуємо Авто-Безубиток (перенос SL у +0.15R), якщо фоновий сервіс уже пересунув стоп
+        if (ex.status === 'ACTIVE' && bg.status === 'ACTIVE' && typeof bg.sl === 'number' && bg.sl > 0 && Math.abs(bg.sl - ex.sl) > 1e-9) {
+          if (!ex.origSl) ex.origSl = ex.sl;
+          ex.sl = bg.sl;
+          ex.beActive = !!bg.beActive;
+          updated++;
+        }
+        // Оновлюємо статус і денний ризик-лічильник, якщо фоновий сервіс закрив сигнал
         if (ex.status === 'ACTIVE' && bg.status && bg.status !== 'ACTIVE') {
           ex.status = bg.status;
           if (bg.closedPrice) ex.closedPrice = bg.closedPrice;
-          if (typeof bg.pnlPct === 'number') ex.pnlPct = bg.pnlPct;
+          if (typeof bg.pnlPct === 'number') {
+            ex.pnlPct = bg.pnlPct;
+            const notUsd = ex.sizing?.notionalUsd || (state.risk.deposit * 2);
+            recordClosedTradeRisk(bg.pnlPct, notUsd, bg.pnlPct < -0.15);
+          }
           updated++;
         }
         continue;
       }
       if (!bg.sizing && bg.entry && bg.sl) bg.sizing = calcPositionSizing(bg.entry, bg.sl);
       if (!bg.features) bg.features = new Array(20).fill(0);
+      if (bg.status === 'ACTIVE' && state.signals.some(s => s.sym === bg.sym && s.status === 'ACTIVE' && s.type !== 'EXIT' && s.type !== 'PREP')) {
+        bg.status = 'ЗАКРИТИ';
+      }
       state.signals.push(bg);
       byId.set(bg.id, bg);
       added++;
@@ -5423,7 +5504,7 @@ async function boot() {
   });
   window.addEventListener('online', () => reconnectAllFeeds());
 
-  addLog('Запуск Azymut 1.26 (5 монет: BTC, ETH, SOL, HYPE, XRP • Вшиті 100k OOS профілі • Конвексний 🚀 Тренд-ER + BTC-Щит).', 'SYS', 'ok');
+  addLog('Запуск Azymut 1.29 (5 монет: BTC, ETH, SOL, HYPE, XRP • Вшиті 100k OOS профілі • Конвексний 🚀 Тренд-ER + BTC-Щит).', 'SYS', 'ok');
   renderCoins(); renderRightTab();
 
   setInterval(() => {
