@@ -105,7 +105,7 @@ class MonitorService : Service() {
         super.onCreate()
         prefs = PrefsStore(this)
         createChannels()
-        startForeground(1, buildNotification("Azymut 1.30 • Снайпер 80% WR (5–10 угод/день)", "Моніторинг 5 монет (5m / 15m / 1h / 4h) + Новини"))
+        startForeground(1, buildNotification("Azymut 1.31 • Снайпер + Розумний ліміт (A+)", "Моніторинг 5 монет (5m / 15m / 1h / 4h) + Новини"))
         if (!reloadReceiverRegistered) {
             try {
                 val aiFilter = IntentFilter().apply {
@@ -132,6 +132,8 @@ class MonitorService : Service() {
             nn.deserialize(prefs.neuralWeightsJson)
             nn.deserializeMemory(prefs.neuralMemoryJson)
             profiler.deserialize(prefs.strategyProfilerJson)
+            checkBgDayRollover()
+            restoreDailyCountersFromAudit()
             restoreActiveSignalsFromHistory()
             restoreShadowSignalsFromAudit()
 
@@ -348,13 +350,15 @@ class MonitorService : Service() {
                             .sortedByDescending { tfPriority[it.timeframe] ?: 0 }
 
                         val riskPauseReason = when {
-                            dailyTakenCount >= 10 -> "Денна квота снайпера (10 угод)"
                             dailyLossLocked -> "Денний ліміт (-4.5R)"
                             nowLoopMs < weeklyPauseUntilMs -> "Тижнева пауза (12 год)"
                             nowLoopMs < monthlyPauseUntilMs -> "Місячна пауза (24 год)"
                             nowLoopMs < circuitBreakerUntilMs -> "Пауза 90 хв (3 SL)"
+                            dailyTakenCount >= 18 -> "Розумний ліміт: добова стеля (18 угод)"
+                            dailyTakenCount >= 10 && dailyBgNetR <= 0.0 -> "Розумний ліміт: >10 угод (день не в плюсі: ${"%+.2f".format(dailyBgNetR)}R)"
                             else -> ""
                         }
+                        val newsCautionNow = (intel.reactionMode == "CAUTION_MACRO" || intel.fudRiskScore >= 0.55)
 
                         var openedThisCoin = false
                         for (sig in allCandidateSignals) {
@@ -368,6 +372,32 @@ class MonitorService : Service() {
                             if (effectiveBlock.isEmpty() && sig.symbol != "HYPEUSDT") {
                                 val sameDirCorrCount = activeSignals.values.count { it.symbol != "HYPEUSDT" && it.direction == sig.direction }
                                 if (sameDirCorrCount >= 2) effectiveBlock = "Портфель-щит (макс 2)"
+                            }
+
+                            var precomputedPlan: AiRiskPlan? = null
+                            if (effectiveBlock.isEmpty()) {
+                                val plan = AiRiskEngine.evaluate(
+                                    depositUsd = prefs.userDepositUsd,
+                                    symbol = sig.symbol,
+                                    timeframe = sig.timeframe,
+                                    session = AiRiskEngine.currentUtcSession(),
+                                    strategyName = sig.strategy.name,
+                                    entryPrice = sig.entryPrice,
+                                    stopLoss = sig.stopLoss,
+                                    takeProfit1 = sig.takeProfit1,
+                                    aiProb = sig.neuralProb,
+                                    quantScore = sig.quantScore,
+                                    stratHistWinRate = sig.stratHistWinRate,
+                                    consecLosses = consecutiveBgLosses,
+                                    dailyNetR = dailyBgNetR,
+                                    activeOpenCount = activeSignals.size,
+                                    newsCaution = newsCautionNow
+                                )
+                                precomputedPlan = plan
+                                // РОЗУМНИЙ ЛІМІТ v1.31: після 10 угод у плюсовий день пропускаємо виключно топові сетапи класу A+!
+                                if (dailyTakenCount >= 10 && plan.grade != "A+") {
+                                    effectiveBlock = "Розумний ліміт (>10 угод: потрібен A+, є ${plan.grade})"
+                                }
                             }
 
                             val sigKey = "${sig.symbol}|${sig.timeframe}|${sig.strategy.name}"
@@ -397,7 +427,7 @@ class MonitorService : Service() {
                                     val openAuditId = "BG_${sig.symbol}_${sig.timeframe}_${sig.timestampMs}"
                                     activeMfeMap[openAuditId] = 0.0
                                     activeMaeMap[openAuditId] = 0.0
-                                    val riskPlan = AiRiskEngine.evaluate(
+                                    val riskPlan = precomputedPlan ?: AiRiskEngine.evaluate(
                                         depositUsd = prefs.userDepositUsd,
                                         symbol = sig.symbol,
                                         timeframe = sig.timeframe,
@@ -412,7 +442,7 @@ class MonitorService : Service() {
                                         consecLosses = consecutiveBgLosses,
                                         dailyNetR = dailyBgNetR,
                                         activeOpenCount = (activeSignals.size - 1).coerceAtLeast(0),
-                                        newsCaution = (intel.reactionMode == "CAUTION_MACRO" || intel.fudRiskScore >= 55)
+                                        newsCaution = newsCautionNow
                                     )
                                     recordAuditEntry(openAuditId, sig, taken = true, blockReason = "", riskPlan = riskPlan)
                                     recordSignalForUi(sig, confPct, colorName, riskPlan)
@@ -443,7 +473,7 @@ class MonitorService : Service() {
                                         origSl = sig.origStopLoss, tp1 = sig.takeProfit1,
                                         createdAtMs = sig.timestampMs
                                     )
-                                    recordAuditEntry(shId, sig, taken = false, blockReason = effectiveBlock)
+                                    recordAuditEntry(shId, sig, taken = false, blockReason = effectiveBlock, riskPlan = precomputedPlan)
                                 }
                             }
                         }
@@ -498,6 +528,15 @@ class MonitorService : Service() {
                     st.put("userDepositUsd", prefs.userDepositUsd)
                     st.put("aiRiskAuto", prefs.aiRiskAutoEnabled)
                     st.put("dailyBgNetR", Math.round(dailyBgNetR * 100.0) / 100.0)
+                    st.put("dailyTakenCount", dailyTakenCount)
+                    val smartMode = when {
+                        dailyLossLocked -> "LOCKED_DD"
+                        dailyTakenCount >= 18 -> "HARD_CAP_18"
+                        dailyTakenCount >= 10 && dailyBgNetR > 0.0 -> "BONUS_A_PLUS"
+                        dailyTakenCount >= 10 -> "PAUSED_NEG_DAY"
+                        else -> "NORMAL"
+                    }
+                    st.put("smartLimitMode", smartMode)
                     st.put("weeklyBgNetR", Math.round(weeklyBgNetR * 100.0) / 100.0)
                     st.put("monthlyBgNetR", Math.round(monthlyBgNetR * 100.0) / 100.0)
                     st.put("coins", statusCoins)
@@ -614,6 +653,28 @@ class MonitorService : Service() {
             }
         }
         for (id in toRemove) shadowSignals.remove(id)
+    }
+
+    private fun restoreDailyCountersFromAudit() {
+        try {
+            if (dailyBgDayKey.isBlank()) checkBgDayRollover()
+            val arr = JSONArray(prefs.auditLogJson)
+            var cnt = 0
+            var netR = 0.0
+            for (i in 0 until arr.length()) {
+                val it = arr.getJSONObject(i)
+                if (!it.optBoolean("taken", false)) continue
+                val tUtc = it.optString("timeUtc", "")
+                if (!tUtc.startsWith(dailyBgDayKey)) continue
+                cnt++
+                if (it.has("hit") && !it.isNull("hit")) {
+                    netR += it.optDouble("outcomeR", 0.0)
+                }
+            }
+            dailyTakenCount = cnt
+            dailyBgNetR = netR
+            dailyLossLocked = (dailyBgNetR <= -4.5)
+        } catch (_: Exception) {}
     }
 
     private fun restoreShadowSignalsFromAudit() {

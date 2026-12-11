@@ -2,7 +2,7 @@
 <html lang="uk"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Azymut 1.30 • 5-Coin Pro Edition (Боковик/Upthrust + Засаджені)</title>
+<title>Azymut 1.31 • 5-Coin Pro Edition (Боковик/Upthrust + Засаджені)</title>
 <style>
 
   :root {
@@ -525,7 +525,7 @@
   <div class="brand">
     <div class="logo">
       <div class="logo-badge">◈</div>
-      <span>Azymut 1.30</span>
+      <span>Azymut 1.31</span>
     </div>
     <span class="pill pill-live" id="liveFeedPill">● WS LIVE • 0.1s (7700)</span>
     <span class="pill pill-live" id="btcRegimePill">BTC: ПАМП 🚀</span>
@@ -910,7 +910,7 @@
 <!-- FOOTER -->
 <footer class="footer">
   <div>
-    <b>Azymut 1.30 (5 монет):</b> BTC, ETH, SOL, HYPE, XRP із вшитими 100k OOS переможцями (PF 1.66+ / +102%) • Конвексна 🚀 Тренд-ER (Kaufman ER + 2-фазний вихід EMA20/Don10) • BTC-Щит • WakeLock.
+    <b>Azymut 1.31 (5 монет):</b> BTC, ETH, SOL, HYPE, XRP із вшитими 100k OOS переможцями (PF 1.66+ / +102%) • Конвексна 🚀 Тренд-ER (Kaufman ER + 2-фазний вихід EMA20/Don10) • BTC-Щит • WakeLock.
   </div>
   <div id="footerClock" style="font-family:var(--mono)">06.12.2026, 19:10:27</div>
 </footer>
@@ -1815,7 +1815,7 @@ function calcAiRiskPlan(sig) {
   const mDd    = dailyPct <= -2.5 ? 0.72 : (dailyPct <= -1.2 ? 0.86 : (dailyPct >= 2.0 ? 1.06 : 1.00));
   const openCnt = state.signals.filter(x => x.status === 'ACTIVE' && x.type === 'ENTRY' && x.id !== sig.id).length;
   const mHeat  = openCnt <= 0 ? 1.00 : (openCnt === 1 ? 0.88 : 0.75);
-  const newsCaut = (state.newsIntel?.reactionMode === 'CAUTION_MACRO' || Number(state.newsIntel?.fudRiskScore || 0) >= 55);
+  const newsCaut = (state.news?.reactionMode === 'CAUTION_MACRO' || Number(state.news?.fudRiskScore || 0) >= 0.55);
   const mNews  = newsCaut ? 0.78 : 1.00;
   const mVol   = slDistPct > 4.0 ? 0.60 : (slDistPct > 2.5 ? 0.82 : (slDistPct > 1.7 ? 0.92 : 1.00));
 
@@ -1926,7 +1926,7 @@ function exportSignalsCsv() {
   ].join(','));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\uFEFF' + [h.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' }));
-  a.download = `azymut_1_30_audit_${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = `azymut_1_31_audit_${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
 }
 
@@ -2063,7 +2063,7 @@ async function sendTelegram(text, isTest = false) {
     return false;
   }
 }
-function testTelegram() { saveTgConfig(); sendTelegram(`✅ <b>Azymut 1.30 (Box-Trap + Засаджені)</b> підключено!`, true); }
+function testTelegram() { saveTgConfig(); sendTelegram(`✅ <b>Azymut 1.31 (Box-Trap + Засаджені)</b> підключено!`, true); }
 
 
 
@@ -3517,7 +3517,7 @@ function closeLiveSignal(s, exitPrice, statusLabel, exitWhy = '') {
 
 
 function emitFvgPrepareAlert(sym, tfTag, fvgZone, curPrice) {
-  // Вимкнено у Azymut 1.30 — сповіщення про підготовки прибрано.
+  // Вимкнено у Azymut 1.31 — сповіщення про підготовки прибрано.
   return;
 }
 
@@ -5182,7 +5182,7 @@ function renderRightTab(force = false) {
           <span style="font-size:10.5px;font-weight:800;color:#6ee7b7;">💰 Депозит ($):</span>
           <input type="number" class="quick-dep-input" value="${depNow}" min="10" step="50" onchange="setQuickDeposit(this.value)" title="Впиши свій депозит — ШІ автоматично порахує скільки ставити, плече і ризик для кожної угоди">
         </div>
-        <span style="font-size:9.5px;color:#c4b5fd;font-family:var(--mono);">🤖 ШІ-Ризик: <b>${state.risk.aiRiskAuto !== false ? 'АВТО' : 'РУЧНИЙ'}</b></span>
+        <span style="font-size:9.3px;color:#c4b5fd;font-family:var(--mono);">🤖 ШІ-Ризик: <b>${state.risk.aiRiskAuto !== false ? 'АВТО' : 'РУЧ'}</b> • 🎯 Ліміт: <b>${(() => { try { const st = window.AndroidBridge && AndroidBridge.getStatusJson ? JSON.parse(AndroidBridge.getStatusJson() || '{}') : {}; const c = Number(st.dailyTakenCount || 0); if (st.smartLimitMode === 'BONUS_A_PLUS') return c + '/10 (+A+)'; if (st.smartLimitMode === 'PAUSED_NEG_DAY') return c + '/10 (пауза)'; if (st.smartLimitMode === 'HARD_CAP_18') return '18/18'; return c + '/10→A+'; } catch { return '10→A+'; } })()}</b></span>
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px;padding:5px 7px;background:rgba(6,182,212,0.10);border:1px solid rgba(6,182,212,0.35);border-radius:6px;margin-bottom:2px;">
         <span style="font-size:9.8px;color:#67e8f9;font-family:var(--mono);">📲 Сигналів: <b>${state.signals.length}</b> (фон: <b>${bgCount}</b>)${auditTxt}</span>
@@ -5427,7 +5427,7 @@ function renderRightTab(force = false) {
               if (window.AndroidBridge && AndroidBridge.getStatusJson && AndroidBridge.getStorageStatsJson) {
                 const bgSt = JSON.parse(AndroidBridge.getStatusJson() || '{}');
                 const disk = JSON.parse(AndroidBridge.getStorageStatsJson() || '{}');
-                bgLine = `Фоновий ШІ 80/20 (22→64→32→16): <b class="up">${bgSt.memoryReal || 0} реал (${bgSt.realSharePct || 0}%)</b> + <b class="purple">${bgSt.memorySim || 0} симул.</b> (${bgSt.memoryTotal || 0}/10000)<br>Нативне сховище телефону: <b class="up">${(disk.usedKb || 0).toFixed(1)} КБ</b> (вільно: ${disk.freeMb || '—'} МБ)<br>`;
+                bgLine = `Фоновий ШІ 80/20 (22→96→48→24): <b class="up">${bgSt.memoryReal || 0} реал (${bgSt.realSharePct || 0}%)</b> + <b class="purple">${bgSt.memorySim || 0} симул.</b> (${bgSt.memoryTotal || 0}/20000)<br>Нативне сховище телефону: <b class="up">${(disk.usedKb || 0).toFixed(1)} КБ</b> (вільно: ${disk.freeMb || '—'} МБ)<br>`;
               }
             } catch {}
             return barHtml + bgLine;
@@ -5757,7 +5757,7 @@ async function boot() {
   });
   window.addEventListener('online', () => reconnectAllFeeds());
 
-  addLog('Запуск Azymut 1.30 (5 монет: BTC, ETH, SOL, HYPE, XRP • Вшиті 100k OOS профілі • Конвексний 🚀 Тренд-ER + BTC-Щит).', 'SYS', 'ok');
+  addLog('Запуск Azymut 1.31 (5 монет: BTC, ETH, SOL, HYPE, XRP • Вшиті 100k OOS профілі • Конвексний 🚀 Тренд-ER + BTC-Щит).', 'SYS', 'ok');
   renderCoins(); renderRightTab();
 
   // Захист усіх полів вводу та списків <select> у правій панелі від випадкового скидання фокусу
