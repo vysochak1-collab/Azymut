@@ -1710,8 +1710,9 @@ function setQuickDeposit(valRaw) {
   }
   saveRiskState();
   saveSignals();
+  window._uiEditGuardUntil = 0;
   addLog(`💰 Депозит оновлено: $${state.risk.deposit.toFixed(0)} — ШІ перерахував маржу, плече і ризик для всіх угод.`, 'RISK', 'ok');
-  renderRightTab();
+  renderRightTab(true);
 }
 function checkDayRollover() {
   const today = new Date().toISOString().slice(0, 10);
@@ -1984,6 +1985,18 @@ function addLog(msg, tag = 'AI', tone = 'info') {
 
 function loadTgConfig() {
   try { const r = localStorage.getItem('liqradar_tg_v12'); if (r) Object.assign(state.tg, JSON.parse(r)); } catch {}
+  if (window.AndroidBridge) {
+    try {
+      if (!state.tg.token && typeof AndroidBridge.getTgToken === 'function') {
+        const nt = AndroidBridge.getTgToken();
+        if (nt) state.tg.token = nt;
+      }
+      if (!state.tg.chatId && typeof AndroidBridge.getTgChatId === 'function') {
+        const nc = AndroidBridge.getTgChatId();
+        if (nc) state.tg.chatId = nc;
+      }
+    } catch {}
+  }
   updateTgBtnVisual();
 }
 function updateTgBtnVisual() {
@@ -2016,6 +2029,21 @@ async function sendTelegram(text, isTest = false) {
   if (!token || !chatId) {
     if (isTest) { const d = document.getElementById('tgDiag'); d.className = 'tg-diag err'; d.textContent = 'Заповніть Token і Chat ID.'; }
     return false;
+  }
+  if (window.AndroidBridge && typeof AndroidBridge.sendTelegramNative === 'function') {
+    try {
+      if (isTest) {
+        const d = document.getElementById('tgDiag');
+        if (d) { d.className = 'tg-diag'; d.textContent = '⏳ Надсилання тесту через Android...'; }
+        window.onTgTestNativeResult = (ok) => {
+          const el = document.getElementById('tgDiag');
+          if (!el) return;
+          el.className = ok ? 'tg-diag ok' : 'tg-diag err';
+          el.textContent = ok ? '✅ Доставлено через Android!' : '❌ Помилка Telegram (перевірте Token, Chat ID та /start у боті).';
+        };
+      }
+      return !!AndroidBridge.sendTelegramNative(token, chatId, text, !!isTest);
+    } catch {}
   }
   try {
     const body = new URLSearchParams({ chat_id: chatId, text, parse_mode: 'HTML', disable_web_page_preview: 'true' });
@@ -5026,8 +5054,47 @@ function updateCoinProfile(sym, field, val) {
   renderCoins(); renderMetricsAndLower(); drawChart(); renderRightTab();
 }
 
-function renderRightTab() {
+window._uiEditGuardUntil = 0;
+function isUserEditingRightTab() {
   const box = document.getElementById('tabBody');
+  if (!box) return false;
+  if (Date.now() < (window._uiEditGuardUntil || 0)) return true;
+  const ae = document.activeElement;
+  if (ae && box.contains(ae) && (ae.tagName === 'INPUT' || ae.tagName === 'SELECT' || ae.tagName === 'TEXTAREA' || ae.tagName === 'OPTION')) {
+    return true;
+  }
+  return false;
+}
+
+function clearPreviousSignals(includeActive = false) {
+  if (includeActive) {
+    if (!confirm('Очистити ВСІ сигнали з журналу (включно з активними)? Досвід ШІ та аудит збережуться.')) return;
+    const prevLen = state.signals.length;
+    state.signals = [];
+    saveSignals();
+    if (window.AndroidBridge && typeof AndroidBridge.clearBgSignals === 'function') {
+      try { AndroidBridge.clearBgSignals(); } catch {}
+    }
+    addLog(`🗑️ Очищено всі сигнали (${prevLen}). Досвід ШІ збережено.`, 'SIGNALS', 'ok');
+    renderRightTab(true);
+    return;
+  }
+  const before = state.signals.length;
+  state.signals = state.signals.filter(s => s.type === 'ENTRY' && s.status === 'ACTIVE');
+  const removedUi = before - state.signals.length;
+  saveSignals();
+  let removedBg = 0;
+  if (window.AndroidBridge && typeof AndroidBridge.clearClosedBgSignals === 'function') {
+    try { removedBg = Number(AndroidBridge.clearClosedBgSignals()) || 0; } catch {}
+  }
+  const totalRem = Math.max(removedUi, removedBg);
+  addLog(totalRem > 0 ? `🧹 Очищено попередні сигнали (${totalRem}). Активні угоди збережено.` : '🧹 Попередніх закритих сигналів уже немає.', 'SIGNALS', 'ok');
+  renderRightTab(true);
+}
+
+function renderRightTab(force = false) {
+  const box = document.getElementById('tabBody');
+  if (!box) return;
   const closed = nn.wins + nn.losses;
   document.getElementById('kpiWin').textContent = closed ? `${Math.round(nn.wins / closed * 100)}% (${nn.wins}/${closed})` : 'Очікує';
   document.getElementById('kpiEpochs').textContent = nn.meta.useVeto ? `≥${Math.round(nn.meta.vetoGate*100)}%` : 'Вимк.';
@@ -5039,6 +5106,9 @@ function renderRightTab() {
   pp.className = nn.totalPnlPct >= 0 ? 'up' : 'down';
   document.getElementById('cntSig').textContent = state.signals.length;
   document.getElementById('cntLog').textContent = state.logs.length;
+
+  // ЗАХИСТ ФОКУСУ: якщо користувач зараз вводить депозит або обирає опцію в Полігоні — НЕ перемальовуємо DOM!
+  if (!force && isUserEditingRightTab()) return;
 
   const c = state.coins[state.selected];
 
@@ -5116,9 +5186,11 @@ function renderRightTab() {
       </div>
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px;padding:5px 7px;background:rgba(6,182,212,0.10);border:1px solid rgba(6,182,212,0.35);border-radius:6px;margin-bottom:2px;">
         <span style="font-size:9.8px;color:#67e8f9;font-family:var(--mono);">📲 Сигналів: <b>${state.signals.length}</b> (фон: <b>${bgCount}</b>)${auditTxt}</span>
-        <div style="display:flex;gap:4px;">
-          <button class="btn on-purple" style="padding:3px 7px;font-size:9.5px;" onclick="exportSignalsCsv()">📥 Аудит (JSON+CSV)</button>
-          <button class="btn on-cyan" style="padding:3px 7px;font-size:9.5px;" onclick="syncBgSignalsFromAndroid(true)">🔄 Фон</button>
+        <div style="display:flex;gap:4px;flex-wrap:wrap;">
+          <button class="btn on-amber" style="padding:3px 6px;font-size:9.3px;" onclick="clearPreviousSignals(false)" title="Видалити попередні закриті сигнали (активні залишаться)">🧹 Очистити старі</button>
+          <button class="btn on-red" style="padding:3px 6px;font-size:9.3px;" onclick="clearPreviousSignals(true)" title="Очистити всі сигнали з журналу">🗑️ Все</button>
+          <button class="btn on-purple" style="padding:3px 6px;font-size:9.3px;" onclick="exportSignalsCsv()">📥 Аудит</button>
+          <button class="btn on-cyan" style="padding:3px 6px;font-size:9.3px;" onclick="syncBgSignalsFromAndroid(true)">🔄 Фон</button>
         </div>
       </div>
     `;
@@ -5471,8 +5543,9 @@ function setTab(t) {
     updateTrainingBannerUi();
     drawChart();
   }
+  window._uiEditGuardUntil = 0;
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === t));
-  renderRightTab();
+  renderRightTab(true);
 }
 function toggleCandleCloseMode() {
   state.candleCloseOnly = !state.candleCloseOnly;
@@ -5687,9 +5760,29 @@ async function boot() {
   addLog('Запуск Azymut 1.30 (5 монет: BTC, ETH, SOL, HYPE, XRP • Вшиті 100k OOS профілі • Конвексний 🚀 Тренд-ER + BTC-Щит).', 'SYS', 'ok');
   renderCoins(); renderRightTab();
 
+  // Захист усіх полів вводу та списків <select> у правій панелі від випадкового скидання фокусу
+  const tbGuardEl = document.getElementById('tabBody');
+  if (tbGuardEl) {
+    const lockEdit = (ev) => {
+      const tag = ev?.target?.tagName;
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'OPTION') {
+        window._uiEditGuardUntil = Date.now() + 3000;
+      }
+    };
+    tbGuardEl.addEventListener('pointerdown', lockEdit, true);
+    tbGuardEl.addEventListener('touchstart', lockEdit, true);
+    tbGuardEl.addEventListener('focusin', lockEdit, true);
+  }
+
+  let _uiTick = 0;
   setInterval(() => {
+    _uiTick++;
     renderCoins(); renderMetricsAndLower(); drawChart();
-    if (state.tab === 'neural' || state.tab === 'profiles' || state.signals.some(s => s.status === 'ACTIVE')) renderRightTab();
+    // Авто-оновлення правої панелі лише кожні 2 сек, ТІЛЬКИ на вкладках signals/neural/profiles і НІКОЛИ під час вводу або на Полігоні/Ризику!
+    if (_uiTick % 4 === 0 && !isUserEditingRightTab()) {
+      const canAutoTab = (state.tab === 'neural' || state.tab === 'profiles' || (state.tab === 'signals' && state.signals.some(s => s.status === 'ACTIVE')));
+      if (canAutoTab) renderRightTab(false);
+    }
     document.getElementById('footerClock').textContent = new Date().toLocaleString('uk-UA');
   }, 500);
 
@@ -6534,15 +6627,15 @@ function renderTrainingTabHtml() {
       </div>
       <div class="rm-field" style="margin-bottom:6px;">
         <label>Кількість синтетичних ситуацій для навчання</label>
-        <select id="synthCountSel">
+        <select id="synthCountSel" onchange="state.synth.count=parseInt(this.value)||6000;window._uiEditGuardUntil=0;">
           <option value="2400" ${sy.count===2400?'selected':''}>2 400 ситуацій (Швидке ~1 сек)</option>
           <option value="6000" ${sy.count===6000?'selected':''}>6 000 ситуацій (Оптимально 20 сцен.)</option>
           <option value="9600" ${sy.count===9600?'selected':''}>9 600 ситуацій (Макс. тренування ~4 сек)</option>
         </select>
       </div>
       <div style="display:flex;flex-direction:column;gap:3px;font-size:10px;color:var(--txt-dim);margin-bottom:7px;">
-        <label><input type="checkbox" id="synthAnimChk" ${sy.animateChart?'checked':''}> Показувати синтетичні графіки на екрані під час навчання</label>
-        <label><input type="checkbox" id="synthBgChk" ${sy.trainBgToo?'checked':''}> Одночасно прокачати фоновий Android ШІ (22→64→32→16)</label>
+        <label><input type="checkbox" id="synthAnimChk" ${sy.animateChart?'checked':''} onchange="state.synth.animateChart=this.checked;"> Показувати синтетичні графіки на екрані під час навчання</label>
+        <label><input type="checkbox" id="synthBgChk" ${sy.trainBgToo?'checked':''} onchange="state.synth.trainBgToo=this.checked;"> Одночасно прокачати фоновий Android ШІ (22→96→48→24)</label>
       </div>
       <div style="display:grid;grid-template-columns:1.5fr 1fr;gap:5px;">
         <button class="btn on-green" style="justify-content:center;padding:7px;font-size:10.5px;" onclick="runSyntheticCurriculumTraining()" ${sy.running?'disabled':''}>

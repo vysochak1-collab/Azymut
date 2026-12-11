@@ -16,6 +16,8 @@ import android.provider.MediaStore
 import android.provider.Settings
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -106,16 +108,28 @@ class MainActivity : AppCompatActivity() {
             domStorageEnabled = true
             databaseEnabled = true
             cacheMode = WebSettings.LOAD_DEFAULT
-            mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
-            allowFileAccess = true
-            allowContentAccess = true
-            allowUniversalAccessFromFileURLs = true
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            allowFileAccess = false
+            allowContentAccess = false
             useWideViewPort = true
             loadWithOverviewMode = true
             builtInZoomControls = true
             displayZoomControls = false
         }
         wv.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView?, request: WebResourceRequest?): WebResourceResponse? {
+                val uri = request?.url ?: return null
+                if (uri.host == "appassets.androidplatform.net" && uri.path == "/assets/liqradar_v30.html") {
+                    return try {
+                        val stream = assets.open("liqradar_v30.html")
+                        WebResourceResponse("text/html", "UTF-8", stream)
+                    } catch (_: Exception) {
+                        null
+                    }
+                }
+                return super.shouldInterceptRequest(view, request)
+            }
+
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 pageLoaded = true
@@ -125,7 +139,7 @@ class MainActivity : AppCompatActivity() {
         }
         wv.webChromeClient = WebChromeClient()
         wv.addJavascriptInterface(AndroidBridge(), "AndroidBridge")
-        wv.loadUrl("file:///android_asset/liqradar_v30.html")
+        wv.loadUrl("https://appassets.androidplatform.net/assets/liqradar_v30.html")
     }
 
     override fun onStart() {
@@ -267,7 +281,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun shareExperienceInternal(includeApk: Boolean, latestWebViewBrainJson: String) {
+    private fun shareExperienceInternal(includeLink: Boolean, latestWebViewBrainJson: String) {
         ioScope.launch {
             try {
                 if (latestWebViewBrainJson.isNotBlank()) {
@@ -280,40 +294,23 @@ class MainActivity : AppCompatActivity() {
                 val aiFile = File(shareDir, "Azymut_AI_Experience_${stamp}.azymut.json")
                 aiFile.writeText(prefs.exportFullAiBackupJson(vName, vCode), Charsets.UTF_8)
                 val aiUri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", aiFile)
-
-                val uris = ArrayList<Uri>()
-                uris.add(aiUri)
-
-                if (includeApk) {
-                    val srcApk = File(applicationInfo.sourceDir)
-                    if (srcApk.exists()) {
-                        val dstApk = File(shareDir, "Azymut-v${vName}.apk")
-                        srcApk.copyTo(dstApk, overwrite = true)
-                        val apkUri = FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", dstApk)
-                        uris.add(apkUri)
-                    }
-                }
+                val repoUrl = "https://github.com/${prefs.updateRepo}/releases/latest"
 
                 runOnUiThread {
                     try {
-                        val shareIntent = if (uris.size > 1) {
-                            Intent(Intent.ACTION_SEND_MULTIPLE).apply {
-                                type = "*/*"
-                                putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
-                                putExtra(Intent.EXTRA_SUBJECT, "Azymut v$vName + Досвід ШІ")
-                                putExtra(Intent.EXTRA_TEXT, "Програма Azymut v$vName (APK) та повний досвід ШІ (.azymut.json). Встановіть APK на іншому телефоні, відкрийте вкладку «ШІ» та натисніть «Імпортувати досвід ШІ».")
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
+                        val extraText = if (includeLink) {
+                            "Повний досвід ШІ Azymut v$vName (.azymut.json). Посилання на програму: $repoUrl — встановіть додаток, відкрийте вкладку «ШІ» та імпортуйте цей файл."
                         } else {
-                            Intent(Intent.ACTION_SEND).apply {
-                                type = "application/json"
-                                putExtra(Intent.EXTRA_STREAM, aiUri)
-                                putExtra(Intent.EXTRA_SUBJECT, "Azymut v$vName — Досвід ШІ")
-                                putExtra(Intent.EXTRA_TEXT, "Повний досвід ШІ Azymut. На іншому телефоні у вкладці «ШІ» натисніть «Імпортувати досвід ШІ» та оберіть цей файл.")
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                            }
+                            "Повний досвід ШІ Azymut v$vName. На іншому телефоні у вкладці «ШІ» натисніть «Імпортувати досвід ШІ» та оберіть цей файл."
                         }
-                        startActivity(Intent.createChooser(shareIntent, if (includeApk) "Передати Програму + Досвід ШІ" else "Передати Досвід ШІ"))
+                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                            type = "application/json"
+                            putExtra(Intent.EXTRA_STREAM, aiUri)
+                            putExtra(Intent.EXTRA_SUBJECT, "Azymut v$vName — Досвід ШІ")
+                            putExtra(Intent.EXTRA_TEXT, extraText)
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        startActivity(Intent.createChooser(shareIntent, "Передати Досвід ШІ"))
                     } catch (e: Exception) {
                         val msg = JSONObject.quote("Помилка відкриття меню передачі: ${e.message}")
                         evalJs("window.onAiShareError && window.onAiShareError($msg);")
@@ -375,8 +372,28 @@ class MainActivity : AppCompatActivity() {
         fun getBgSignalsJson(): String = prefs.signalsHistoryJson
 
         @JavascriptInterface
+        fun clearClosedBgSignals(): Int {
+            return prefs.clearClosedSignalsInHistory()
+        }
+
+        @JavascriptInterface
         fun clearBgSignals(): Boolean {
             prefs.signalsHistoryJson = "[]"
+            try {
+                sendBroadcast(Intent(MonitorService.ACTION_CLEAR_SIGNALS).setPackage(packageName))
+            } catch (_: Exception) {}
+            return true
+        }
+
+        @JavascriptInterface
+        fun sendTelegramNative(token: String, chatId: String, message: String, isTest: Boolean): Boolean {
+            if (token.isBlank() || chatId.isBlank() || message.isBlank()) return false
+            ioScope.launch {
+                val ok = ExchangeClient.sendTelegram(token, chatId, message)
+                if (isTest) {
+                    evalJs("window.onTgTestNativeResult && window.onTgTestNativeResult($ok);")
+                }
+            }
             return true
         }
 

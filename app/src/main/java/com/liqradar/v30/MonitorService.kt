@@ -10,7 +10,6 @@ import android.content.IntentFilter
 import android.content.Intent
 import android.os.Build
 import android.os.IBinder
-import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.*
@@ -28,6 +27,7 @@ class MonitorService : Service() {
         const val ACTION_RELOAD_AI = "com.liqradar.v30.ACTION_RELOAD_AI"
         const val ACTION_RUN_SYNTH_TRAIN = "com.liqradar.v30.ACTION_RUN_SYNTH_TRAIN"
         const val ACTION_SYNTH_TRAIN_DONE = "com.liqradar.v30.ACTION_SYNTH_TRAIN_DONE"
+        const val ACTION_CLEAR_SIGNALS = "com.liqradar.v30.ACTION_CLEAR_SIGNALS"
     }
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -67,12 +67,16 @@ class MonitorService : Service() {
     private var monthlyBgMonthKey: String = ""
     private var monthlyBgNetR: Double = 0.0
     private var riskProgStep: Int = 0
-    private var wakeLock: PowerManager.WakeLock? = null
 
     private var reloadReceiverRegistered = false
     private val reloadAiReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             when (intent?.action) {
+                ACTION_CLEAR_SIGNALS -> {
+                    activeSignals.clear()
+                    activeMfeMap.clear()
+                    activeMaeMap.clear()
+                }
                 ACTION_RELOAD_AI -> {
                     scope.launch(Dispatchers.IO) {
                         nn.deserialize(prefs.neuralWeightsJson)
@@ -101,17 +105,13 @@ class MonitorService : Service() {
         super.onCreate()
         prefs = PrefsStore(this)
         createChannels()
-        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Azymut::BgMonitorLock").apply {
-            setReferenceCounted(false)
-            acquire()
-        }
         startForeground(1, buildNotification("Azymut 1.30 • Снайпер 80% WR (5–10 угод/день)", "Моніторинг 5 монет (5m / 15m / 1h / 4h) + Новини"))
         if (!reloadReceiverRegistered) {
             try {
                 val aiFilter = IntentFilter().apply {
                     addAction(ACTION_RELOAD_AI)
                     addAction(ACTION_RUN_SYNTH_TRAIN)
+                    addAction(ACTION_CLEAR_SIGNALS)
                 }
                 ContextCompat.registerReceiver(this, reloadAiReceiver, aiFilter, ContextCompat.RECEIVER_NOT_EXPORTED)
                 reloadReceiverRegistered = true
@@ -1009,7 +1009,6 @@ class MonitorService : Service() {
             try { unregisterReceiver(reloadAiReceiver) } catch (_: Exception) {}
             reloadReceiverRegistered = false
         }
-        try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
         scope.cancel()
         super.onDestroy()
     }

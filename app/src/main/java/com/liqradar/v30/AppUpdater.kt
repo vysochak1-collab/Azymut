@@ -17,7 +17,7 @@ object AppUpdater {
             val vCode = PackageInfoCompat.getLongVersionCode(pInfo)
             Pair(vName, vCode)
         } catch (_: Exception) {
-            Pair("1.30", 33L)
+            Pair("1.30", 34L)
         }
     }
 

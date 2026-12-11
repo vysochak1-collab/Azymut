@@ -126,6 +126,27 @@ class PrefsStore(context: Context) {
             writeInternalFile("bg_signals_history.json", v)
         }
 
+    fun clearClosedSignalsInHistory(): Int = synchronized(sigLock) {
+        return try {
+            val arr = org.json.JSONArray(signalsHistoryJson)
+            val kept = org.json.JSONArray()
+            var removed = 0
+            for (i in 0 until arr.length()) {
+                val it = arr.getJSONObject(i)
+                val isActiveEntry = it.optString("type") == "ENTRY" && it.optString("status") == "ACTIVE"
+                if (isActiveEntry) {
+                    kept.put(it)
+                } else {
+                    removed++
+                }
+            }
+            signalsHistoryJson = kept.toString()
+            removed
+        } catch (_: Exception) {
+            0
+        }
+    }
+
     fun updateSignalSlInHistory(sigId: String, newSl: Double) = synchronized(sigLock) {
         try {
             val arr = org.json.JSONArray(signalsHistoryJson)
