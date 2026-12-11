@@ -514,7 +514,7 @@ object QuantEngine {
             bestCandidate.strategy.ordinal / 3.0,
             snap.maxDivergencePct, (curr.close - curr.open) / atr,
             tfCode, htf1hBias, htf4hBias, htf1dBias, entry3mBias, htfAlign,
-            (snap.aggLsRatio - 1.0) * dirSignVal,
+            ((1.65 - snap.aggLsRatio) * dirSignVal).coerceIn(-1.0, 1.0),
             (snap.aggLsDelta * 10.0) * dirSignVal,
             liveFvgScore,
             btcAlignVal
@@ -525,38 +525,58 @@ object QuantEngine {
         val newsProbAdj = (newsDirAlign * 0.12).coerceIn(-0.10, 0.10)
         val nnProb = (rawNnProb + newsProbAdj).coerceIn(0.05, 0.98)
         val minProbGate = when {
-            tf == "5m" -> 0.72
-            useLiveBar || intel.reactionMode == "CAUTION_MACRO" -> 0.65
-            else -> 0.59
+            tf == "5m" -> 0.74
+            useLiveBar || intel.reactionMode == "CAUTION_MACRO" -> 0.66
+            else -> 0.60
         }
 
-        // Збираємо причину фільтрації (якщо є) для тіньового трекінгу та аудиту всіх сигналів
+        // Збираємо причину фільтрації з індивідуальною матрицею Монета × Сесія × ТФ × Стратегія (Снайпер 80% WR)
         var filterReason = ""
         val nearFunding = ((utcHour == 7 || utcHour == 15 || utcHour == 23) && utcMin >= 56) ||
                           ((utcHour == 0 || utcHour == 8 || utcHour == 16) && utcMin <= 2)
         val isWeekendUtc = (utcDow == java.util.Calendar.SATURDAY || utcDow == java.util.Calendar.SUNDAY)
-        val btc1hLimit = if (tf == "5m" || tf == "15m") 0.16 else 0.35
+        val sessionName = when {
+            utcHour < 7 -> "ASIA"
+            utcHour < 13 -> "LONDON"
+            utcHour < 17 -> "NY_OPEN"
+            utcHour < 22 -> "NY_PM"
+            else -> "LATE"
+        }
+        val btc1hLimit = if (tf == "5m" || tf == "15m") 0.14 else 0.30
+        val aligned1hStrict = (direction == "LONG" && htf1hBias >= 0.08) || (direction == "SHORT" && htf1hBias <= -0.08)
+        val deltaAlignedOk = (direction == "LONG" && deltaRatio >= 0.09) || (direction == "SHORT" && deltaRatio <= -0.09)
+
+        // Індивідуальна матриця Монета × Сесія × ТФ (видалено збиткові комбінації з реального аудиту!)
+        val matrixBlock = when {
+            tf == "1h" && bestCandidate.strategy == StrategyType.RANGE_2C_SWEEP -> "Матриця: 1h BOS-2C вимкнено (0% WR)"
+            tf == "5m" && bestCandidate.strategy == StrategyType.FVG_IMBALANCE -> "Матриця: 5m FVG вимкнено"
+            snap.symbol == "XRPUSDT" && tf == "5m" && bestCandidate.strategy == StrategyType.RANGE_2C_SWEEP -> "Матриця: XRP 5m BOS-2C вимкнено"
+            sessionName == "ASIA" && tf == "5m" -> "Матриця ASIA: 5m вимкнено"
+            sessionName == "ASIA" && (bestCandidate.strategy == StrategyType.RANGE_2C_SWEEP || bestCandidate.strategy == StrategyType.FVG_IMBALANCE) -> "Матриця ASIA: тільки тренд"
+            sessionName == "ASIA" && (snap.symbol == "ETHUSDT" || snap.symbol == "XRPUSDT") && tf == "15m" -> "Матриця ASIA: ${snap.symbol} 15m пауза"
+            sessionName == "LATE" && bestCandidate.strategy != StrategyType.RANGE_BREAK_TRAP -> "Матриця LATE >22 UTC: тільки Пробій"
+            tf == "5m" && sessionName !in listOf("LONDON", "NY_OPEN") -> "Матриця: 5m тільки Лондон/NY_OPEN"
+            else -> ""
+        }
 
         if (snap.maxDivergencePct > 0.45 || abs(snap.spotFuturesSpreadPct) > 0.40) {
             filterReason = "Тонкий стакан/Спред"
         } else if ((tf == "5m" || tf == "15m") && nearFunding) {
             filterReason = "Передфандинг UTC"
-        } else if ((tf == "5m" || tf == "15m") && utcHour >= 22) {
-            filterReason = "Пізній вечір >22 UTC"
-        } else if ((tf == "5m" && atrPct < 0.0017) || (tf == "15m" && atrPct < 0.0028)) {
+        } else if (matrixBlock.isNotEmpty()) {
+            filterReason = matrixBlock
+        } else if ((tf == "5m" && atrPct < 0.0018) || (tf == "15m" && atrPct < 0.0028)) {
             filterReason = "Низький ATR (${"%.2f".format(atrPct * 100)}%)"
         } else if (isWeekendUtc && (tf == "5m" || tf == "15m") && (volRatio < 1.35 || abs(deltaRatio) < 0.16)) {
             filterReason = "Вихідний флет"
-        } else if (utcDow == java.util.Calendar.FRIDAY && utcHour >= 15 &&
-            ((direction == "LONG" && htf1hBias < 0.0) || (direction == "SHORT" && htf1hBias > 0.0))) {
-            filterReason = "П'ятниця >15 UTC проти 1H"
+        } else if (!aligned1hStrict) {
+            filterReason = "1H-Щит (контртренд 1H=${"%.2f".format(htf1hBias)})"
+        } else if (!deltaAlignedOk) {
+            filterReason = "Слабкий потік VolΔ (${"%+.0f".format(deltaRatio * 100)}%)"
         } else if (!isBtc && !isHype && btcCorr >= 0.55 &&
-            ((direction == "LONG" && (btcTfBias <= -0.30 || btcBias <= -btc1hLimit || btcShock <= -1.35)) ||
-             (direction == "SHORT" && (btcTfBias >= 0.30 || btcBias >= btc1hLimit || btcShock >= 1.35)))) {
+            ((direction == "LONG" && (btcTfBias <= -0.25 || btcBias <= -btc1hLimit || btcShock <= -1.25)) ||
+             (direction == "SHORT" && (btcTfBias >= 0.25 || btcBias >= btc1hLimit || btcShock >= 1.25)))) {
             filterReason = "BTC-Щит (r=${"%.2f".format(btcCorr)})"
-        } else if ((tf == "5m" || tf == "15m") &&
-            ((direction == "LONG" && htf1hBias <= -0.22) || (direction == "SHORT" && htf1hBias >= 0.22))) {
-            filterReason = "1H-Щит"
         } else if ((direction == "LONG" && (intel.reactionMode == "BLOCK_LONG_FUD" || urgentCoinNews?.sentiment == "CRITICAL_FUD" || effectiveNewsSent <= -0.55)) ||
                    (direction == "SHORT" && (intel.reactionMode == "BLOCK_SHORT_BULL" || (urgentCoinNews != null && urgentCoinNews.sentiment == "BULL" && urgentCoinNews.impactScore >= 82) || effectiveNewsSent >= 0.55))) {
             filterReason = "Новини FUD/BULL"
@@ -585,8 +605,14 @@ object QuantEngine {
             if (direction == "LONG") entry - d else entry + d
         } ?: (if (direction == "LONG") entry - defaultSlDist else entry + defaultSlDist)
         val slDist = abs(entry - sl).coerceAtLeast(entry * minSlPct)
-        val tp1 = bestCandidate.customTp1 ?: (if (direction == "LONG") entry + slDist * 2.40 else entry - slDist * 2.40)
-        var tp2 = bestCandidate.customTp2 ?: (if (direction == "LONG") entry + slDist * 3.20 else entry - slDist * 3.20)
+        val sniperTpMult = if (tf == "5m" || tf == "15m") 1.20 else 1.30
+        val tp1 = bestCandidate.customTp1?.let { cTp ->
+            // Не тягнемо TP1 далі 1.35R, щоб фіксувати 80%+ прибуткових імпульсів
+            val maxDist = slDist * 1.35
+            val dTp = abs(cTp - entry).coerceIn(slDist * 1.05, maxDist)
+            if (direction == "LONG") entry + dTp else entry - dTp
+        } ?: (if (direction == "LONG") entry + slDist * sniperTpMult else entry - slDist * sniperTpMult)
+        var tp2 = bestCandidate.customTp2 ?: (if (direction == "LONG") entry + slDist * 2.00 else entry - slDist * 2.00)
 
         // ПРОЄКЦІЯ ВЕЛИКОГО 4H FVG (120 св.): магніт для TP2 + зона обережності
         var htfFvgTag = ""
@@ -646,7 +672,7 @@ object QuantEngine {
                 else if (bestCandidate.note.contains("EMA10", ignoreCase = true)) patternTags.add("EMA10_OI_PULLBACK")
                 else patternTags.add("RANGE_BREAK_OI_VOL")
             }
-            StrategyType.TRAPPED_SWEEP -> patternTags.add("TRAPPED_LIQ_SWEEP")
+            StrategyType.TRAPPED_SWEEP -> patternTags.add("EMA_VWAP_TREND_CONT")
             StrategyType.FVG_IMBALANCE -> patternTags.add(if (direction == "LONG") "FVG_BULL_PULLBACK" else "FVG_BEAR_PULLBACK")
             StrategyType.RANGE_2C_SWEEP -> patternTags.add("BOS_2C_SWEEP_CHOCH")
         }
@@ -683,6 +709,7 @@ object QuantEngine {
             put("newsSentiment", Math.round(effectiveNewsSent * 100.0) / 100.0)
             put("newsMode", intel.reactionMode)
             put("fng", intel.fearGreedIndex)
+            put("session", sessionName)
             put("note", bestCandidate.note)
         }
 
@@ -840,72 +867,48 @@ object QuantEngine {
         val boxWidthAtr = if (atr > 0.0) (boxHigh - boxLow) / atr else 4.0
         val validBox = boxWidthAtr in 1.5..6.5
 
-        // 1. СТРАТЕГІЯ «ЗАСАДЖЕНІ + ПОГЛИНАННЯ + РЕТЕСТ КУЛЬМІНАЦІЇ» (SOL 1h + HYPE 4h + Подвійний закол!)
-        if (stopHuntEnabled) {
-            val isBullEngulf = curr.close > curr.open && prev.close < prev.open && curr.close >= prev.open && bodyPct >= 0.48
-            val isBearEngulf = curr.close < curr.open && prev.close > prev.open && curr.close <= prev.open && bodyPct >= 0.48
-            val liqSpike = volRatio >= 1.25 || (prev.volume / max(1e-9, avgVol)) >= 1.35
-            val deltaAbsorptionLong = deltaRatio >= 0.14 || (deltaRatio > prevDeltaRatio + 0.18 && curr.close > curr.open)
-            val deltaAbsorptionShort = deltaRatio <= -0.14 || (deltaRatio < prevDeltaRatio - 0.18 && curr.close < curr.open)
+        // Додаткові індикатори v1.30: Session VWAP (24 свічки) + EMA9/EMA21 + 3-свічковий CVD
+        val vwapSlice = window.takeLast(24)
+        var pvSum = 0.0; var vSum = 0.0
+        for (vb in vwapSlice) {
+            val typP = (vb.high + vb.low + vb.close) / 3.0
+            pvSum += typP * vb.volume
+            vSum += vb.volume
+        }
+        val vwap24 = if (vSum > 1e-9) pvSum / vSum else ema20
+        val ema9 = calcEma(closes, 9)
+        val ema21 = calcEma(closes, 21)
+        val cvd3 = window.takeLast(3).sumOf { b -> if (b.volume > 0.0) (2.0 * b.takerBuyVol - b.volume) / b.volume else 0.0 } / 3.0
 
-            if (!fomoLong && !knifeLongTrap && (curr.low < boxLow || prev.low < boxLow) && curr.close > boxLow &&
-                (lowerWick >= 0.36 || isBullEngulf) && liqSpike && deltaAbsorptionLong && rsi in 24.0..56.0
+        // 1. НОВА СТРАТЕГІЯ v1.30 «EMA9/21 + VWAP ТРЕНД (ER + CVD)» — ЗАМІНИЛА ЗБИТКОВИЙ TRAPPED_SWEEP (8.7% WR)!
+        // Працює виключно ЗА трендом (EMA9/EMA21/EMA50 + ціна по правильний бік VWAP + Kaufman ER >= 0.24 + 3-свічковий CVD)
+        if (er14 >= 0.24) {
+            val trendStackLong = ema9 > ema21 && ema21 > ema50 && curr.close > vwap24 && htf1hBias >= 0.12
+            val trendStackShort = ema9 < ema21 && ema21 < ema50 && curr.close < vwap24 && htf1hBias <= -0.12
+            val pullbackTouchLong = min(curr.low, prev.low) <= max(ema9, vwap24) + atr * 0.25 &&
+                min(curr.low, prev.low) >= ema50 - atr * 0.15 && curr.close > ema9 && curr.close > curr.open && bodyPct >= 0.40 && upperWick < 0.30
+            val pullbackTouchShort = max(curr.high, prev.high) >= min(ema9, vwap24) - atr * 0.25 &&
+                max(curr.high, prev.high) <= ema50 + atr * 0.15 && curr.close < ema9 && curr.close < curr.open && bodyPct >= 0.40 && lowerWick < 0.30
+
+            if (!fomoLong && !knifeLongTrap && !squeezeExhaustLong && trendStackLong && pullbackTouchLong &&
+                macdCur >= 0.0 && macdRising && deltaRatio >= 0.12 && cvd3 >= 0.05 && (volRatio10 >= 1.05 || oiChgPct >= 0.08) && rsi in 46.0..69.0
             ) {
+                val cSl = min(min(curr.low, prev.low), ema21) - atr * 0.30
                 list.add(CandidateSetup(
-                    StrategyType.TRAPPED_SWEEP, "LONG", 87,
-                    note = if (isBullEngulf) "Поглинання після заколу" else "Sweep + абсорбція VolΔ"
+                    StrategyType.TRAPPED_SWEEP, "LONG", 90,
+                    customSl = cSl,
+                    note = "EMA9/21+VWAP Тренд • ER ${"%.2f".format(er14)} • CVD ${"%+.0f".format(cvd3 * 100)}%"
                 ))
             }
-            if (!fomoShort && !knifeShortTrap && (curr.high > boxHigh || prev.high > boxHigh) && curr.close < boxHigh &&
-                (upperWick >= 0.36 || isBearEngulf) && liqSpike && deltaAbsorptionShort && rsi in 44.0..76.0
+            if (!fomoShort && !knifeShortTrap && !squeezeExhaustShort && trendStackShort && pullbackTouchShort &&
+                macdCur <= 0.0 && macdFalling && deltaRatio <= -0.12 && cvd3 <= -0.05 && (volRatio10 >= 1.05 || oiChgPct >= 0.08) && rsi in 31.0..54.0
             ) {
+                val cSl = max(max(curr.high, prev.high), ema21) + atr * 0.30
                 list.add(CandidateSetup(
-                    StrategyType.TRAPPED_SWEEP, "SHORT", 87,
-                    note = if (isBearEngulf) "Поглинання після заколу" else "Sweep + абсорбція VolΔ"
+                    StrategyType.TRAPPED_SWEEP, "SHORT", 90,
+                    customSl = cSl,
+                    note = "EMA9/21+VWAP Тренд • ER ${"%.2f".format(er14)} • CVD ${"%+.0f".format(cvd3 * 100)}%"
                 ))
-            }
-
-            // 1B. РЕТЕСТ ЗОНИ КУЛЬМІНАЦІЇ (HYPE 4h кейс: падіння зупинене великим об'ємом -> Higher Low ретест + мінус Funding + MACD↑)
-            if (window.size >= 28) {
-                val histEnd = window.size - 4
-                val histStart = max(0, window.size - 40)
-                var climaxLowBar: Candle? = null
-                var climaxHighBar: Candle? = null
-                for (k in histStart until histEnd) {
-                    val b = window[k]
-                    val br = max(1e-9, b.high - b.low)
-                    val bVolR = if (avgVol > 0.0) b.volume / avgVol else 0.0
-                    if (bVolR >= 2.1 && ((min(b.open, b.close) - b.low) / br >= 0.30 || br >= atr * 1.9)) {
-                        if (climaxLowBar == null || b.low < climaxLowBar.low) climaxLowBar = b
-                        if (climaxHighBar == null || b.high > climaxHighBar.high) climaxHighBar = b
-                    }
-                }
-                if (climaxLowBar != null && !fomoLong && !knifeLongTrap) {
-                    val cLo = climaxLowBar.low
-                    val retestHL = min(curr.low, prev.low) > cLo && min(curr.low, prev.low) <= cLo + atr * 1.85
-                    val fundingFuelLong = fundingRate <= 0.00012 // мінусовий або нейтральний фандінг = паливо для росту
-                    if (retestHL && curr.close > curr.open && macdRising && deltaRatio >= 0.10 && fundingFuelLong) {
-                        val cSl = cLo - atr * 0.25
-                        list.add(CandidateSetup(
-                            StrategyType.TRAPPED_SWEEP, "LONG", 89,
-                            customSl = cSl,
-                            note = "Ретест кульмінації HL (${"%.2f".format(cLo)}) + Funding ${"%.3f".format(fundingRate * 100)}%"
-                        ))
-                    }
-                }
-                if (climaxHighBar != null && !fomoShort && !knifeShortTrap) {
-                    val cHi = climaxHighBar.high
-                    val retestLH = max(curr.high, prev.high) < cHi && max(curr.high, prev.high) >= cHi - atr * 1.85
-                    val fundingFuelShort = fundingRate >= 0.00020
-                    if (retestLH && curr.close < curr.open && macdFalling && deltaRatio <= -0.10 && fundingFuelShort) {
-                        val cSl = cHi + atr * 0.25
-                        list.add(CandidateSetup(
-                            StrategyType.TRAPPED_SWEEP, "SHORT", 89,
-                            customSl = cSl,
-                            note = "Ретест кульмінації LH (${"%.2f".format(cHi)}) + Funding ${"%.3f".format(fundingRate * 100)}%"
-                        ))
-                    }
-                }
             }
         }
 

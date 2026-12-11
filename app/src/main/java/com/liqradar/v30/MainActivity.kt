@@ -471,6 +471,24 @@ class MainActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun setUserDeposit(depositUsd: Double): Double {
+            prefs.userDepositUsd = depositUsd
+            return prefs.userDepositUsd
+        }
+
+        @JavascriptInterface
+        fun getUserDeposit(): Double = prefs.userDepositUsd
+
+        @JavascriptInterface
+        fun setAiRiskAuto(enabled: Boolean): Boolean {
+            prefs.aiRiskAutoEnabled = enabled
+            return prefs.aiRiskAutoEnabled
+        }
+
+        @JavascriptInterface
+        fun getAiRiskAuto(): Boolean = prefs.aiRiskAutoEnabled
+
+        @JavascriptInterface
         fun requestBackgroundMode(): Boolean {
             runOnUiThread { openBatteryOptimizationSettings() }
             return true

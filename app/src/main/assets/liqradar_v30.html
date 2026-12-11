@@ -2,7 +2,7 @@
 <html lang="uk"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Azymut 1.29 • 5-Coin Pro Edition (Боковик/Upthrust + Засаджені)</title>
+<title>Azymut 1.30 • 5-Coin Pro Edition (Боковик/Upthrust + Засаджені)</title>
 <style>
 
   :root {
@@ -315,6 +315,31 @@
     background: rgba(5,8,17,0.6); padding: 5px 6px; border-radius: 5px; font-family: var(--mono); font-size: 10px;
   }
   .sig-levels div span { display: block; font-size: 8.4px; color: var(--txt-mut); font-family: var(--sans); }
+  .ai-risk-plan-box {
+    background: linear-gradient(90deg, rgba(16,185,129,0.12) 0%, rgba(59,130,246,0.12) 100%);
+    border: 1px solid rgba(52,211,153,0.40);
+    border-radius: 6px; padding: 6px 7px; margin-top: 3px;
+    display: flex; flex-direction: column; gap: 4px;
+  }
+  .ai-risk-plan-head { display: flex; justify-content: space-between; align-items: center; gap: 5px; font-size: 9.8px; font-weight: 800; color: #a7f3d0; }
+  .ai-grade-pill { padding: 1px 6px; border-radius: 4px; font-size: 9.5px; font-weight: 900; font-family: var(--mono); }
+  .ai-grade-ap { background: rgba(16,185,129,0.28); color: #6ee7b7; border: 1px solid #10b981; }
+  .ai-grade-a  { background: rgba(6,182,212,0.24); color: #67e8f9; border: 1px solid #06b6d4; }
+  .ai-grade-b  { background: rgba(245,158,11,0.22); color: #fcd34d; border: 1px solid #f59e0b; }
+  .ai-grade-c  { background: rgba(239,68,68,0.22); color: #fca5a5; border: 1px solid #ef4444; }
+  .ai-risk-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .ai-risk-cell { background: rgba(5,8,17,0.65); border: 1px solid rgba(48,75,130,0.55); border-radius: 5px; padding: 3.5px 4px; text-align: center; }
+  .ai-risk-cell span { display: block; font-size: 8.4px; color: var(--txt-dim); }
+  .ai-risk-cell b { display: block; font-size: 10.6px; font-family: var(--mono); color: #fff; margin-top: 1px; }
+  .quick-dep-bar {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px;
+    padding: 6px 8px; background: linear-gradient(90deg, rgba(16,185,129,0.14), rgba(139,92,246,0.14));
+    border: 1px solid rgba(16,185,129,0.45); border-radius: 7px; margin-bottom: 4px;
+  }
+  .quick-dep-input {
+    width: 82px; background: #050811; color: #6ee7b7; border: 1px solid #10b981;
+    border-radius: 5px; padding: 3px 6px; font-family: var(--mono); font-weight: 800; font-size: 11.5px; text-align: right;
+  }
   .sig-risk-bar {
     display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
     background: rgba(59,130,246,0.08); border: 1px solid rgba(59,130,246,0.22);
@@ -500,7 +525,7 @@
   <div class="brand">
     <div class="logo">
       <div class="logo-badge">◈</div>
-      <span>Azymut 1.29</span>
+      <span>Azymut 1.30</span>
     </div>
     <span class="pill pill-live" id="liveFeedPill">● WS LIVE • 0.1s (7700)</span>
     <span class="pill pill-live" id="btcRegimePill">BTC: ПАМП 🚀</span>
@@ -885,7 +910,7 @@
 <!-- FOOTER -->
 <footer class="footer">
   <div>
-    <b>Azymut 1.29 (5 монет):</b> BTC, ETH, SOL, HYPE, XRP із вшитими 100k OOS переможцями (PF 1.66+ / +102%) • Конвексна 🚀 Тренд-ER (Kaufman ER + 2-фазний вихід EMA20/Don10) • BTC-Щит • WakeLock.
+    <b>Azymut 1.30 (5 монет):</b> BTC, ETH, SOL, HYPE, XRP із вшитими 100k OOS переможцями (PF 1.66+ / +102%) • Конвексна 🚀 Тренд-ER (Kaufman ER + 2-фазний вихід EMA20/Don10) • BTC-Щит • WakeLock.
   </div>
   <div id="footerClock" style="font-family:var(--mono)">06.12.2026, 19:10:27</div>
 </footer>
@@ -1640,9 +1665,17 @@ function updateBrainPill() {
    2. RISK MANAGER & STATS
    ============================================================================ */
 function loadRiskState() {
+  if (state.risk.aiRiskAuto === undefined) state.risk.aiRiskAuto = true;
   try {
     const cfg = localStorage.getItem('liqradar_risk_cfg_v30');
     if (cfg) Object.assign(state.risk, JSON.parse(cfg));
+    if (window.AndroidBridge && typeof AndroidBridge.getUserDeposit === 'function') {
+      const nativeDep = parseFloat(AndroidBridge.getUserDeposit());
+      if (isFinite(nativeDep) && nativeDep >= 10) state.risk.deposit = nativeDep;
+    }
+    if (window.AndroidBridge && typeof AndroidBridge.getAiRiskAuto === 'function') {
+      state.risk.aiRiskAuto = !!AndroidBridge.getAiRiskAuto();
+    }
     const rt = localStorage.getItem('liqradar_risk_rt_v30');
     if (rt) {
       const p = JSON.parse(rt);
@@ -1655,8 +1688,30 @@ function saveRiskState() {
   try {
     localStorage.setItem('liqradar_risk_cfg_v30', JSON.stringify(state.risk));
     localStorage.setItem('liqradar_risk_rt_v30', JSON.stringify(state.riskRuntime));
+    if (window.AndroidBridge && typeof AndroidBridge.setUserDeposit === 'function') {
+      AndroidBridge.setUserDeposit(Number(state.risk.deposit) || 1000);
+    }
+    if (window.AndroidBridge && typeof AndroidBridge.setAiRiskAuto === 'function') {
+      AndroidBridge.setAiRiskAuto(state.risk.aiRiskAuto !== false);
+    }
   } catch {}
   updateRiskBanner();
+}
+
+function setQuickDeposit(valRaw) {
+  const v = parseFloat(valRaw);
+  if (!isFinite(v) || v < 10) return;
+  state.risk.deposit = Math.min(10000000, Math.round(v * 100) / 100);
+  // Миттєво перераховуємо ШІ-план маржі/плеча для всіх активних карток
+  for (const s of state.signals) {
+    if (s.type === 'ENTRY' && s.entry && s.sl) {
+      s.sizing = calcAiRiskPlan(s);
+    }
+  }
+  saveRiskState();
+  saveSignals();
+  addLog(`💰 Депозит оновлено: $${state.risk.deposit.toFixed(0)} — ШІ перерахував маржу, плече і ризик для всіх угод.`, 'RISK', 'ok');
+  renderRightTab();
 }
 function checkDayRollover() {
   const today = new Date().toISOString().slice(0, 10);
@@ -1678,25 +1733,145 @@ function unlockRiskBreaker() {
   saveRiskState(); addLog('Ризик-блок знято вручну.', 'RISK', 'warn'); renderRightTab();
 }
 
-function calcPositionSizing(entry, sl) {
+function getUtcSessionNow(tsMs) {
+  const d = tsMs ? new Date(tsMs) : new Date();
+  const h = d.getUTCHours();
+  if (h < 7) return 'ASIA';
+  if (h < 13) return 'LONDON';
+  if (h < 17) return 'NY_OPEN';
+  if (h < 22) return 'NY_PM';
+  return 'LATE';
+}
+
+function calcAiRiskPlan(sig) {
   const r = state.risk;
-  const slDistPct = Math.abs(entry - sl) / entry * 100;
-  const effRiskPct = slDistPct + r.feeRoundTripPct;
-  const riskUsd = r.deposit * (r.riskPct / 100);
-  let notionalUsd = effRiskPct > 0 ? riskUsd / (effRiskPct / 100) : 0;
-  notionalUsd = Math.min(notionalUsd, r.deposit * r.maxLeverage);
-  const qty = entry > 0 ? notionalUsd / entry : 0;
-  const safeMaxLev = Math.max(1, Math.min(r.maxLeverage, Math.floor(38 / Math.max(0.6, slDistPct))));
-  const actualRiskUsd = notionalUsd * (effRiskPct / 100);
-  return { slDistPct, notionalUsd, qty, safeMaxLev, riskUsd: actualRiskUsd };
+  const dep = (isFinite(r.deposit) && r.deposit >= 10) ? Number(r.deposit) : 1000;
+  const entry = Number(sig?.entry || 0);
+  const sl = Number(sig?.origSl || sig?.sl || 0);
+  const tp1 = Number(sig?.tp1Target || sig?.tpTarget || 0);
+  const feeRt = Math.max(0.02, Math.min(0.35, Number(r.feeRoundTripPct || 0.09)));
+
+  if (!isFinite(entry) || !isFinite(sl) || entry <= 0 || sl <= 0) {
+    const safeM = Math.max(1, dep * 0.05);
+    return {
+      depositUsd: dep, grade: 'C', marginUsd: safeM, marginPct: 5.0,
+      leverage: 1, safeMaxLev: 1, notionalUsd: safeM, qty: 0,
+      riskUsd: dep * 0.005, riskPct: 0.5, profitUsd: 0, slDistPct: 1.0, liqSafetyX: 92.0,
+      summary: 'Базовий захист'
+    };
+  }
+
+  // Якщо користувач вимкнув Авто-ШІ ризик — рахуємо за його ручним %
+  if (r.aiRiskAuto === false) {
+    const slDistPct = Math.max(0.30, Math.abs(entry - sl) / entry * 100);
+    const tpDistPct = tp1 > 0 ? Math.max(slDistPct * 1.05, Math.abs(tp1 - entry) / entry * 100) : slDistPct * 1.20;
+    const effRiskPct = slDistPct + feeRt;
+    const lev = Math.max(1, Math.min(Number(r.maxLeverage || 10), Math.floor(92.0 / (slDistPct * 3.2 + 0.6))));
+    const rawNotional = (dep * (Number(r.riskPct || 1) / 100)) / (effRiskPct / 100);
+    const notionalUsd = Math.min(rawNotional, dep * 0.35 * lev);
+    const marginUsd = notionalUsd / lev;
+    const riskUsd = notionalUsd * (effRiskPct / 100);
+    return {
+      depositUsd: dep, grade: 'M', marginUsd, marginPct: (marginUsd / dep) * 100,
+      leverage: lev, safeMaxLev: lev, notionalUsd, qty: notionalUsd / entry,
+      riskUsd, riskPct: (riskUsd / dep) * 100,
+      profitUsd: notionalUsd * Math.max(0, (tpDistPct - feeRt) / 100),
+      slDistPct, liqSafetyX: (92.0 / lev) / slDistPct,
+      summary: 'Ручний режим ризику'
+    };
+  }
+
+  const COIN_MAX = { BTCUSDT: 15, ETHUSDT: 12, SOLUSDT: 10, XRPUSDT: 8, HYPEUSDT: 6 };
+  const TF_MAX   = { '5m': 8, '15m': 12, '1h': 10, '4h': 7 };
+  const TF_MULT  = { '5m': 0.85, '15m': 1.00, '1h': 1.04, '4h': 1.00 };
+  const SESS_M   = { NY_OPEN: 1.06, LONDON: 1.04, NY_PM: 1.00, LATE: 0.78, ASIA: 0.75 };
+  const STRAT_M  = { RANGE_BREAK_TRAP: 1.10, range_break_trap: 1.10, TRAPPED_SWEEP: 1.05, liq_sweep: 1.05, FVG_IMBALANCE: 0.96, fvg_imbalance: 0.96, RANGE_2C_SWEEP: 0.88, range_2c_sweep: 0.88 };
+
+  const sym = sig.sym || 'BTCUSDT';
+  const tf = sig.tf || state.tf || '15m';
+  const sess = sig.session || getUtcSessionNow(sig.createdAt);
+  const stratKey = sig.key || 'range_break_trap';
+
+  const slDistPct = Math.max(0.30, Math.abs(entry - sl) / entry * 100);
+  const tpDistPct = tp1 > 0 ? Math.max(slDistPct * 1.05, Math.abs(tp1 - entry) / entry * 100) : slDistPct * 1.20;
+  const rr = Math.max(0.90, Math.min(4.0, tpDistPct / slDistPct));
+  const effRiskPct = slDistPct + feeRt;
+
+  const pAi = Math.max(0.45, Math.min(0.95, Number(sig.mlp || (sig.aiConfPct ? sig.aiConfPct / 100 : 0.75))));
+  const pHist = 0.76;
+  const pEff = Math.max(0.50, Math.min(0.86, 0.55 * pAi + 0.45 * pHist));
+  const kellyFull = pEff - (1 - pEff) / rr;
+  const baseRiskPct = Math.max(0.70, Math.min(1.85, 0.72 + Math.max(0, kellyFull) * 1.85));
+
+  const qScore = Number(sig.quantScore || sig.aiHealth || 84);
+  const mStrat = STRAT_M[stratKey] || 0.92;
+  const mSess  = SESS_M[sess] || 0.92;
+  const mTf    = TF_MULT[tf] || 0.96;
+  const mScore = qScore >= 90 ? 1.10 : (qScore >= 84 ? 1.04 : (qScore >= 76 ? 0.96 : 0.88));
+  const consec = Number(state.riskRuntime?.consecSL || 0);
+  const mLoss  = consec <= 0 ? 1.00 : (consec === 1 ? 0.85 : 0.70);
+  const dailyPct = Number(state.riskRuntime?.dailyPnlPct || 0);
+  const mDd    = dailyPct <= -2.5 ? 0.72 : (dailyPct <= -1.2 ? 0.86 : (dailyPct >= 2.0 ? 1.06 : 1.00));
+  const openCnt = state.signals.filter(x => x.status === 'ACTIVE' && x.type === 'ENTRY' && x.id !== sig.id).length;
+  const mHeat  = openCnt <= 0 ? 1.00 : (openCnt === 1 ? 0.88 : 0.75);
+  const newsCaut = (state.newsIntel?.reactionMode === 'CAUTION_MACRO' || Number(state.newsIntel?.fudRiskScore || 0) >= 55);
+  const mNews  = newsCaut ? 0.78 : 1.00;
+  const mVol   = slDistPct > 4.0 ? 0.60 : (slDistPct > 2.5 ? 0.82 : (slDistPct > 1.7 ? 0.92 : 1.00));
+
+  let targetRiskPct = Math.max(0.45, Math.min(2.20, baseRiskPct * mStrat * mSess * mTf * mScore * mLoss * mDd * mHeat * mNews * mVol));
+  if (slDistPct > 4.0) targetRiskPct = Math.min(targetRiskPct, 1.05);
+
+  let grade = 'C', gradeLevMult = 0.50;
+  if (targetRiskPct >= 1.50 && pAi >= 0.76 && consec === 0 && !newsCaut && slDistPct <= 2.5) { grade = 'A+'; gradeLevMult = 1.00; }
+  else if (targetRiskPct >= 1.05 && pAi >= 0.66 && slDistPct <= 3.5) { grade = 'A'; gradeLevMult = 0.85; }
+  else if (targetRiskPct >= 0.72) { grade = 'B'; gradeLevMult = 0.70; }
+
+  const coinCap = COIN_MAX[sym] || 8;
+  const tfCap = TF_MAX[tf] || 10;
+  const liqSafeLev = Math.floor(92.0 / (slDistPct * 3.2 + 0.6));
+  let maxAllowedLev = Math.max(1, Math.min(coinCap, tfCap, liqSafeLev));
+  if (newsCaut || consec >= 2) maxAllowedLev = Math.max(1, Math.min(maxAllowedLev, Math.max(2, Math.floor(coinCap / 2))));
+
+  const idealNotional = (dep * (targetRiskPct / 100)) / (effRiskPct / 100);
+  const desiredMarginPct = (grade === 'A+' || grade === 'A') ? 0.20 : 0.14;
+  const neededLev = Math.max(1, Math.ceil(idealNotional / Math.max(1, dep * desiredMarginPct)));
+  const gradeLev = Math.max(2, Math.round(maxAllowedLev * gradeLevMult));
+  let recLev = Math.max(1, Math.min(maxAllowedLev, gradeLev, neededLev));
+  if (idealNotional / recLev > dep * 0.35 && recLev < maxAllowedLev) {
+    recLev = Math.min(maxAllowedLev, Math.ceil(idealNotional / (dep * 0.35)));
+  }
+  recLev = Math.max(1, Math.min(maxAllowedLev, recLev));
+
+  const notionalUsd = Math.min(idealNotional, dep * 0.35 * recLev);
+  const marginUsd = notionalUsd / recLev;
+  const riskUsd = notionalUsd * (effRiskPct / 100);
+  const riskPct = (riskUsd / dep) * 100;
+  const profitUsd = notionalUsd * Math.max(0, (tpDistPct - feeRt) / 100);
+  const liqSafetyX = (92.0 / recLev) / slDistPct;
+
+  const notes = [`Клас ${grade}`];
+  if (consec > 0) notes.push(`анти-серія`);
+  if (newsCaut) notes.push(`макро-обережн.`);
+  if (openCnt > 0) notes.push(`портфель ${openCnt + 1}`);
+  notes.push(`лікв. ${liqSafetyX.toFixed(1)}× SL`);
+
+  return {
+    depositUsd: dep, grade, marginUsd, marginPct: (marginUsd / dep) * 100,
+    leverage: recLev, safeMaxLev: recLev, notionalUsd, qty: notionalUsd / entry,
+    riskUsd, riskPct, profitUsd, slDistPct, liqSafetyX, summary: notes.join(' • ')
+  };
+}
+
+function calcPositionSizing(entry, sl, sym, tf, stratKey, mlp, tp1) {
+  return calcAiRiskPlan({ entry, sl, sym: sym || state.selected, tf: tf || state.tf, key: stratKey || 'range_break_trap', mlp: mlp || 0.75, tp1Target: tp1 || 0 });
 }
 
 function canOpenNewSignal(sym, dir, sizing, isIndependent = false, tfTag = '', stratKey = '') {
   const tfUse = tfTag || state.tf;
   const active = state.signals.filter(s => s.status === 'ACTIVE' && s.type !== 'EXIT' && s.type !== 'PREP');
-  // Не дублюємо сигнали по одній і тій самій монеті + ТФ (щоб не було 2 однакових BTC 15m одночасно)
-  if (active.some(s => s.sym === sym && (s.tf || state.tf) === tfUse)) {
-    return { ok: false, why: `Вже є активний сигнал ${sym} [${tfUse}]` };
+  // Жорстке правило v1.30: 1 монета = максимум 1 активна угода (на всіх ТФ!)
+  if (active.some(s => s.sym === sym)) {
+    return { ok: false, why: `Вже є активний сигнал по ${sym}` };
   }
   return { ok: true, why: 'OK' };
 }
@@ -1750,7 +1925,7 @@ function exportSignalsCsv() {
   ].join(','));
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob(['\uFEFF' + [h.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' }));
-  a.download = `azymut_1_29_audit_${new Date().toISOString().slice(0,10)}.csv`;
+  a.download = `azymut_1_30_audit_${new Date().toISOString().slice(0,10)}.csv`;
   a.click();
 }
 
@@ -1860,7 +2035,7 @@ async function sendTelegram(text, isTest = false) {
     return false;
   }
 }
-function testTelegram() { saveTgConfig(); sendTelegram(`✅ <b>Azymut 1.29 (Box-Trap + Засаджені)</b> підключено!`, true); }
+function testTelegram() { saveTgConfig(); sendTelegram(`✅ <b>Azymut 1.30 (Box-Trap + Засаджені)</b> підключено!`, true); }
 
 
 
@@ -3314,41 +3489,13 @@ function closeLiveSignal(s, exitPrice, statusLabel, exitWhy = '') {
 
 
 function emitFvgPrepareAlert(sym, tfTag, fvgZone, curPrice) {
-  const c = state.coins[sym];
-  const coolKey = `prep_${sym}_${tfTag}_${fvgZone.dir}_${fvgZone.lo.toFixed(4)}`, now = Date.now();
-  if (state.cooldowns[coolKey] && now - state.cooldowns[coolKey] < 3600000) return;
-  state.cooldowns[coolKey] = now;
-
-  const prepSig = {
-    id: 'PREP_' + now + '_' + Math.floor(Math.random() * 999),
-    type: 'PREP',
-    tf: tfTag,
-    sym, short: c.meta.short,
-    strategy: `FVG+L/S [${tfTag}]`,
-    key: 'fvg_imbalance', dir: fvgZone.dir,
-    entry: fvgZone.eq, sl: fvgZone.dir === 'LONG' ? fvgZone.lo : fvgZone.hi,
-    tpTarget: null, pnlPct: 0, status: 'ПІДГОТОВКА',
-    reason: `⏳ ЕТАП 1: Ціна (${fp(sym, curPrice)}) підходить до перекриття ${fvgZone.dir==='LONG'?'Bull':'Bear'} FVG (${fp(sym, fvgZone.lo)}–${fp(sym, fvgZone.hi)}, 50% EQ: ${fp(sym, fvgZone.eq)}). Приготуйтесь — чекаємо ривок Агрег. L/S для входу!`,
-    exitRule: `Агрег. L/S зараз: ${(c.aggLsRatio||1).toFixed(2)} (Δ${(c.aggLsDelta||0)>=0?'+':''}${(c.aggLsDelta||0).toFixed(2)})`,
-    createdAt: now, time: tNow()
-  };
-  state.signals.unshift(prepSig);
-  if (state.signals.length > 100) state.signals.pop();
-  saveSignals();
-  beep('alert');
-  addLog(`⏳ ПІДГОТОВКА FVG: ${c.meta.short} [${tfTag}] ${fvgZone.dir} — підхід до EQ ${fp(sym, fvgZone.eq)}`, 'FVG-PREP', 'warn');
-  if (state.tg.onSignal && state.tg.token && state.tg.chatId) {
-    sendTelegram(
-      `⏳ <b>ЕТАП 1 — ПРИГОТУВАТИСЬ ДО ПЕРЕКРИТТЯ FVG: ${c.meta.short} [${tfTag}] ${fvgZone.dir}</b>\n` +
-      `Зона FVG: <code>${fp(sym, fvgZone.lo)} – ${fp(sym, fvgZone.hi)}</code>\n` +
-      `50% EQ: <code>${fp(sym, fvgZone.eq)}</code> | Ціна зараз: <code>${fp(sym, curPrice)}</code>\n` +
-      `<i>Не ставте сліпу лімітку — чекаємо Етап 2 (ривок Агрег. L/S у потрібний бік)!</i>`
-    );
-  }
-  renderRightTab();
+  // Вимкнено у Azymut 1.30 — сповіщення про підготовки прибрано.
+  return;
 }
 
 function emitSignalEntry(sym, chosenStrat, chosenParam, chosenEv, isIndependent, trigger, tfTag = state.tf) {
+  // В Android-додатку авто-входи виконує єдиний оновлений Kotlin-двигун MonitorService (без дублів з UI); ручний «Скан» працює
+  if (trigger !== 'manual' && window.AndroidBridge && typeof AndroidBridge.getBgSignalsJson === 'function') return;
   const c = state.coins[sym];
   const coolKey = `sig_${sym}_${tfTag}_${chosenStrat}_${chosenEv.dir}`, now = Date.now();
   const cdMs = tfTag === '5m' ? 720000 : (tfTag === '15m' ? 1200000 : (tfTag === '1h' ? 3600000 : 10800000));
@@ -4958,11 +5105,19 @@ function renderRightTab() {
         }
       } catch {}
     }
+    const depNow = Number(state.risk.deposit || 1000);
     const syncBar = `
+      <div class="quick-dep-bar">
+        <div style="display:flex;align-items:center;gap:6px;">
+          <span style="font-size:10.5px;font-weight:800;color:#6ee7b7;">💰 Депозит ($):</span>
+          <input type="number" class="quick-dep-input" value="${depNow}" min="10" step="50" onchange="setQuickDeposit(this.value)" title="Впиши свій депозит — ШІ автоматично порахує скільки ставити, плече і ризик для кожної угоди">
+        </div>
+        <span style="font-size:9.5px;color:#c4b5fd;font-family:var(--mono);">🤖 ШІ-Ризик: <b>${state.risk.aiRiskAuto !== false ? 'АВТО' : 'РУЧНИЙ'}</b></span>
+      </div>
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:5px;padding:5px 7px;background:rgba(6,182,212,0.10);border:1px solid rgba(6,182,212,0.35);border-radius:6px;margin-bottom:2px;">
         <span style="font-size:9.8px;color:#67e8f9;font-family:var(--mono);">📲 Сигналів: <b>${state.signals.length}</b> (фон: <b>${bgCount}</b>)${auditTxt}</span>
         <div style="display:flex;gap:4px;">
-          <button class="btn on-purple" style="padding:3px 7px;font-size:9.5px;" onclick="exportSignalsCsv()">📥 Скачати Аудит (JSON+CSV)</button>
+          <button class="btn on-purple" style="padding:3px 7px;font-size:9.5px;" onclick="exportSignalsCsv()">📥 Аудит (JSON+CSV)</button>
           <button class="btn on-cyan" style="padding:3px 7px;font-size:9.5px;" onclick="syncBgSignalsFromAndroid(true)">🔄 Фон</button>
         </div>
       </div>
@@ -5016,7 +5171,7 @@ function renderRightTab() {
         `;
       }
       const cls = (s.status === 'ACTIVE' ? (s.dir === 'LONG' ? 'long' : 'short') : (s.pnlPct > 0 ? 'win' : 'loss')) + (s.userEntered && s.status === 'ACTIVE' ? ' user-entered' : '');
-      const sz = s.sizing || calcPositionSizing(s.entry, s.sl);
+      const sz = calcAiRiskPlan(s); const gCls = sz.grade === 'A+' ? 'ai-grade-ap' : sz.grade === 'A' ? 'ai-grade-a' : sz.grade === 'B' ? 'ai-grade-b' : 'ai-grade-c';
       const cPct = s.aiConfPct ?? Math.round((s.mlp || 0.5) * 100);
       const cCol = s.confColor || (cPct >= 72 ? 'green' : cPct >= 50 ? 'yellow' : 'red');
       const cCls = cCol === 'green' ? 'conf-green' : cCol === 'yellow' ? 'conf-yellow' : 'conf-red';
@@ -5066,10 +5221,17 @@ function renderRightTab() {
               <button class="btn" style="padding:5px 8px;font-size:9.5px;" onclick="event.stopPropagation();manualCloseSignal('${s.id}')">✕</button>
             </div>
           `) : ''}
-          <div class="sig-risk-bar">
-            <div><span>Лот</span><b>$${sz.notionalUsd.toFixed(0)}</b></div>
-            <div><span>Ризик</span><b>-$${sz.riskUsd.toFixed(1)}</b></div>
-            <div><span>Плече</span><b>≤${sz.safeMaxLev}x</b></div>
+          <div class="ai-risk-plan-box">
+            <div class="ai-risk-plan-head">
+              <span>🤖 ШІ-Ризик (Деп $${sz.depositUsd.toFixed(0)}) • ${sz.summary || ''}</span>
+              <span class="ai-grade-pill ${gCls}">Клас ${sz.grade || 'A'}</span>
+            </div>
+            <div class="ai-risk-grid">
+              <div class="ai-risk-cell"><span>💵 Ставити (Маржа)</span><b class="up">$${(sz.marginUsd || 0).toFixed(2)}</b></div>
+              <div class="ai-risk-cell"><span>⚡ Плече</span><b class="cyan">${sz.leverage || sz.safeMaxLev}x</b></div>
+              <div class="ai-risk-cell"><span>🛡️ Ризик (${(sz.riskPct || 1).toFixed(1)}%)</span><b class="down">-$${(sz.riskUsd || 0).toFixed(2)}</b></div>
+              <div class="ai-risk-cell"><span>📦 Лот / TP1</span><b class="amber">$${(sz.notionalUsd || 0).toFixed(0)} / +$${(sz.profitUsd || 0).toFixed(1)}</b></div>
+            </div>
           </div>
           <div class="sig-reason">${s.reason}</div>
           <div class="sig-foot"><span>${s.exitRule}</span><span>${s.time}</span></div>
@@ -5079,10 +5241,26 @@ function renderRightTab() {
   } else if (state.tab === 'risk') {
     const r = state.risk, rt = state.riskRuntime;
     box.innerHTML = `
+      <div class="strat-card" style="border-color:rgba(16,185,129,0.55);background:linear-gradient(135deg,rgba(16,185,129,0.12),rgba(15,24,46,0.96));">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span style="font-weight:900;color:#6ee7b7;font-size:12px;">🤖 ШІ Ризик-Менеджер (Авто-розрахунок)</span>
+          <label style="font-size:10.5px;color:#a7f3d0;font-weight:700;"><input type="checkbox" id="rmAiRiskAuto" ${r.aiRiskAuto !== false ? 'checked' : ''} onchange="updateRiskFromUI()"> АВТО</label>
+        </div>
+        <div style="font-size:10.2px;color:var(--txt-dim);line-height:1.4;margin-bottom:7px;">
+          Впиши лише свій <b>Депозит ($)</b> — ШІ сам індивідуально оцінює кожну угоду (монета, сесія, ТФ, впевненість ШІ, ширина SL, серія угод і новини) та показує <b>скільки ставити (Маржу $), яке плече і який ризик</b> із запасом ліквідації ≥ 3.2× SL.
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;margin-bottom:7px;">
+          <div class="rm-field" style="flex:1;"><label style="color:#6ee7b7;font-weight:800;">💰 МІЙ ДЕПОЗИТ ($)</label><input type="number" id="rmDep" value="${r.deposit}" min="10" step="50" onchange="updateRiskFromUI()" style="border-color:#10b981;color:#6ee7b7;font-weight:900;font-size:13px;"></div>
+          <div style="font-size:9.8px;color:#cbd5e1;font-family:var(--mono);line-height:1.45;">
+            A+: <b>1.5–2.2%</b> ризику<br>
+            A : <b>1.1–1.5%</b> ризику<br>
+            B/C: <b>0.45–1.0%</b> ризику
+          </div>
+        </div>
+      </div>
       <div class="strat-card">
-        <div style="font-weight:800;color:#6ee7b7;margin-bottom:7px;">🛡️ Ризик-менеджмент та BTC-Щит</div>
+        <div style="font-weight:800;color:#93c5fd;margin-bottom:7px;">⚙️ Додаткові параметри та BTC-Щит</div>
         <div class="rm-grid">
-          <div class="rm-field"><label>Депозит ($)</label><input type="number" id="rmDep" value="${r.deposit}" min="50" step="50" onchange="updateRiskFromUI()"></div>
           <div class="rm-field"><label>Ризик на угоду (%)</label><input type="number" id="rmRiskPct" value="${r.riskPct}" min="0.2" max="5" step="0.1" onchange="updateRiskFromUI()"></div>
           <div class="rm-field"><label>Захисний SL (×ATR)</label><input type="number" id="rmSlAtr" value="${r.slAtrMult}" min="1.2" max="4.0" step="0.1" onchange="updateRiskFromUI()"></div>
           <div class="rm-field"><label>Поріг кореляції BTC (r)</label><input type="number" id="rmBtcCorr" value="${r.btcCorrThresh}" min="0.30" max="0.90" step="0.05" onchange="updateRiskFromUI()"></div>
@@ -5252,7 +5430,9 @@ function manualCloseSignal(sigId) {
   closeLiveSignal(s, p, 'MANUAL', 'Закрито вручну користувачем');
 }
 function updateRiskFromUI() {
-  state.risk.deposit = Math.max(50, parseFloat(document.getElementById('rmDep').value) || 1000);
+  state.risk.deposit = Math.max(10, parseFloat(document.getElementById('rmDep').value) || 1000);
+  const aiAutoEl = document.getElementById('rmAiRiskAuto');
+  if (aiAutoEl) state.risk.aiRiskAuto = !!aiAutoEl.checked;
   state.risk.riskPct = Math.max(0.2, Math.min(5, parseFloat(document.getElementById('rmRiskPct').value) || 1));
   state.risk.slAtrMult = Math.max(1.2, Math.min(4.0, parseFloat(document.getElementById('rmSlAtr').value) || 2.5));
   state.risk.btcCorrThresh = Math.max(0.30, Math.min(0.90, parseFloat(document.getElementById('rmBtcCorr').value) || 0.55));
@@ -5504,7 +5684,7 @@ async function boot() {
   });
   window.addEventListener('online', () => reconnectAllFeeds());
 
-  addLog('Запуск Azymut 1.29 (5 монет: BTC, ETH, SOL, HYPE, XRP • Вшиті 100k OOS профілі • Конвексний 🚀 Тренд-ER + BTC-Щит).', 'SYS', 'ok');
+  addLog('Запуск Azymut 1.30 (5 монет: BTC, ETH, SOL, HYPE, XRP • Вшиті 100k OOS профілі • Конвексний 🚀 Тренд-ER + BTC-Щит).', 'SYS', 'ok');
   renderCoins(); renderRightTab();
 
   setInterval(() => {

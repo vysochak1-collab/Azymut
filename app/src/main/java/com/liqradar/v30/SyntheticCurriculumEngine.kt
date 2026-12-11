@@ -43,7 +43,7 @@ object SyntheticCurriculumEngine {
         SyntheticArchetype("trap_late_2c",      "Запізнілий вхід 2 св. у стелю боковика", false),
         SyntheticArchetype("clean_squeeze_macd","BB Squeeze + MACD вихід зі стиснення", true),
         SyntheticArchetype("clean_oi_vol_cont", "Відкат EMA10 + OIΔ + VolΔ продовження", true),
-        SyntheticArchetype("clean_climax_hl",   "Ретест зони кульмінації HL + мінус Funding", true),
+        SyntheticArchetype("clean_climax_hl",   "Трендовий відкат EMA9/21 + VWAP + ER + CVD", true),
         SyntheticArchetype("trap_xrp_knife_oi", "Пастка XRP: ріст OI + стрибок L/S на зливі", false),
         SyntheticArchetype("trap_squeeze_exh",  "Шорт-сквіз без палива: ціна↑ а OI↓", false),
         SyntheticArchetype("trap_funding_div",  "Перегрів Funding + дивергенція VolΔ на піку", false)
@@ -65,11 +65,12 @@ object SyntheticCurriculumEngine {
      */
     fun generateSample22(arch: SyntheticArchetype, rnd: Random): Pair<DoubleArray, Double> {
         val d = if (rnd.nextBoolean()) 1.0 else -1.0 // +1 LONG, -1 SHORT
-        val tfCode = if (rnd.nextBoolean()) 0.0 else 0.5 // 15m or 1h
+        val tfCodes = doubleArrayOf(-0.5, -0.25, 0.25, 0.75)
+        val tfCode = tfCodes[rnd.nextInt(tfCodes.size)] // 5m, 15m, 1h, 4h
         val f = DoubleArray(22)
 
         // Базовий шум
-        f[4] = nRange(rnd, 0.0, 0.15)          // spotSpread
+        f[4] = nRange(rnd, -0.35, 0.35)        // real spot-futures spread distribution
         f[5] = nRange(rnd, -0.05 * d, 0.18)    // funding
         f[6] = nRange(rnd, 0.0, 0.25)          // pocDistAtr
         f[7] = nRange(rnd, 0.1 * d, 0.25)      // macroSent
@@ -81,7 +82,7 @@ object SyntheticCurriculumEngine {
             "clean_break_ls" -> {
                 f[0] = nRange(rnd, 0.24 * d, 0.14)    // healthy RSI 56-68 for L / 32-44 for S
                 f[1] = nRange(rnd, 0.58 * d, 0.18)    // strong taker delta
-                f[2] = nRange(rnd, 0.52, 0.20, -0.5, 1.0) // high vol ratio
+                f[2] = nRange(rnd, 0.12, 0.24, -0.4, 1.0) // realistic live vol ratio
                 f[3] = nRange(rnd, 0.45 * d, 0.18)    // obImbalance aligned
                 f[9] = 0.0                            // RANGE_BREAK_TRAP
                 f[11] = nRange(rnd, 0.72 * d, 0.18)   // strong breakout body
@@ -90,7 +91,7 @@ object SyntheticCurriculumEngine {
                 f[15] = nRange(rnd, 0.40 * d, 0.25)   // 1d aligned
                 f[16] = nRange(rnd, 0.65 * d, 0.18)   // 3m aligned
                 f[17] = nRange(rnd, 0.62, 0.18)       // htfAlign
-                f[18] = nRange(rnd, 0.48, 0.18)       // aggLsRatio aligned
+                f[18] = nRange(rnd, 0.22, 0.30)       // contrarian normalized aggLsRatio
                 f[19] = nRange(rnd, 0.72, 0.18)       // sharp ΔL/S surge!
                 f[20] = nRange(rnd, 0.15, 0.20, 0.0, 1.0)
                 f[21] = nRange(rnd, 0.55, 0.22)       // BTC aligned
@@ -124,7 +125,7 @@ object SyntheticCurriculumEngine {
                 f[15] = nRange(rnd, 0.35 * d, 0.25)
                 f[16] = nRange(rnd, 0.72 * d, 0.16)   // sharp 3m bounce at EQ
                 f[17] = nRange(rnd, 0.58, 0.18)
-                f[18] = nRange(rnd, 0.55, 0.18)       // Agg L/S aligned
+                f[18] = nRange(rnd, 0.20, 0.30)       // contrarian normalized aggLsRatio
                 f[19] = nRange(rnd, 0.78, 0.16)       // sharp ΔL/S trigger at FVG!
                 f[20] = nRange(rnd, 0.92, 0.08, 0.5, 1.0) // inside FVG 50% EQ
                 f[21] = nRange(rnd, 0.45, 0.25)

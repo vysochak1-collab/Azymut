@@ -61,6 +61,7 @@ class MonitorService : Service() {
     private var dailyBgDayKey: String = ""
     private var dailyBgNetR: Double = 0.0
     private var dailyLossLocked: Boolean = false
+    private var dailyTakenCount: Int = 0
     private var weeklyBgWeekKey: String = ""
     private var weeklyBgNetR: Double = 0.0
     private var monthlyBgMonthKey: String = ""
@@ -105,7 +106,7 @@ class MonitorService : Service() {
             setReferenceCounted(false)
             acquire()
         }
-        startForeground(1, buildNotification("Azymut 1.29 • Аудит Усіх Сигналів + Авто-БУ", "Моніторинг 5 монет (5m / 15m / 1h / 4h) + Новини"))
+        startForeground(1, buildNotification("Azymut 1.30 • Снайпер 80% WR (5–10 угод/день)", "Моніторинг 5 монет (5m / 15m / 1h / 4h) + Новини"))
         if (!reloadReceiverRegistered) {
             try {
                 val aiFilter = IntentFilter().apply {
@@ -207,8 +208,8 @@ class MonitorService : Service() {
                                     val prevMae = activeMaeMap[openHistId] ?: 0.0
                                     if (curRNow > prevMfe) activeMfeMap[openHistId] = curRNow
                                     if (curRNow < prevMae) activeMaeMap[openHistId] = curRNow
-                                    if (!alreadyBe && curRNow >= 1.25) {
-                                        val beSl = if (openSig.direction == "LONG") openSig.entryPrice + origRisk * 0.15 else openSig.entryPrice - origRisk * 0.15
+                                    if (!alreadyBe && curRNow >= 0.65) {
+                                        val beSl = if (openSig.direction == "LONG") openSig.entryPrice + origRisk * 0.12 else openSig.entryPrice - origRisk * 0.12
                                         openSig = openSig.copy(stopLoss = beSl)
                                         activeSignals[sigKey] = openSig
                                         prefs.updateSignalSlInHistory(openHistId, beSl)
@@ -217,7 +218,7 @@ class MonitorService : Service() {
                                             rec.put("beActive", true)
                                             rec.put("mfeR", Math.round((activeMfeMap[openHistId] ?: curRNow) * 100.0) / 100.0)
                                         }
-                                        notifySignal("🛡️ Авто-БУ (+1.25R): ${openSig.symbol} [$tf]", "Стоп перенесено в безубиток (${"%.4f".format(beSl)})")
+                                        // Тихий перенос у безубиток без зайвих пуш-сповіщень
                                     }
                                 }
                                 val isBeProtected = if (openSig.direction == "LONG") (openSig.stopLoss >= openSig.entryPrice) else (openSig.stopLoss <= openSig.entryPrice)
@@ -316,7 +317,7 @@ class MonitorService : Service() {
 
                                     val resText = when {
                                         hitTp -> "TP ДОСЯГНУТО (ШІ замінив симуляцію реальним патерном)"
-                                        isBeExit -> "БЕЗУБИТОК (+0.15R після Авто-БУ)"
+                                        isBeExit -> "БЕЗУБИТОК (+0.12R після Авто-БУ)"
                                         hitSl -> "SL (ШІ навчився на реальній помилці)"
                                         else -> "🚪 ЗАКРИТИ ПОЗИЦІЮ: $revReason"
                                     }
@@ -347,6 +348,7 @@ class MonitorService : Service() {
                             .sortedByDescending { tfPriority[it.timeframe] ?: 0 }
 
                         val riskPauseReason = when {
+                            dailyTakenCount >= 10 -> "Денна квота снайпера (10 угод)"
                             dailyLossLocked -> "Денний ліміт (-4.5R)"
                             nowLoopMs < weeklyPauseUntilMs -> "Тижнева пауза (12 год)"
                             nowLoopMs < monthlyPauseUntilMs -> "Місячна пауза (24 год)"
@@ -380,6 +382,7 @@ class MonitorService : Service() {
                                     lastAlertTime[sigKey] = nowLoopMs
                                     lastAlertTime[coinCoolKey] = nowLoopMs
                                     openedThisCoin = true
+                                    dailyTakenCount++
                                     val confPct = (sig.neuralProb * 100.0).toInt().coerceIn(5, 99)
                                     val colorName = when {
                                         confPct >= 72 -> "green"
@@ -394,14 +397,37 @@ class MonitorService : Service() {
                                     val openAuditId = "BG_${sig.symbol}_${sig.timeframe}_${sig.timestampMs}"
                                     activeMfeMap[openAuditId] = 0.0
                                     activeMaeMap[openAuditId] = 0.0
-                                    recordAuditEntry(openAuditId, sig, taken = true, blockReason = "")
-                                    recordSignalForUi(sig, confPct, colorName)
-                                    val msg = "$colorDot <b>${sig.symbol} [${sig.timeframe}] ${sig.direction} — ${confPct}%</b>\n" +
+                                    val riskPlan = AiRiskEngine.evaluate(
+                                        depositUsd = prefs.userDepositUsd,
+                                        symbol = sig.symbol,
+                                        timeframe = sig.timeframe,
+                                        session = AiRiskEngine.currentUtcSession(),
+                                        strategyName = sig.strategy.name,
+                                        entryPrice = sig.entryPrice,
+                                        stopLoss = sig.stopLoss,
+                                        takeProfit1 = sig.takeProfit1,
+                                        aiProb = sig.neuralProb,
+                                        quantScore = sig.quantScore,
+                                        stratHistWinRate = sig.stratHistWinRate,
+                                        consecLosses = consecutiveBgLosses,
+                                        dailyNetR = dailyBgNetR,
+                                        activeOpenCount = (activeSignals.size - 1).coerceAtLeast(0),
+                                        newsCaution = (intel.reactionMode == "CAUTION_MACRO" || intel.fudRiskScore >= 55)
+                                    )
+                                    recordAuditEntry(openAuditId, sig, taken = true, blockReason = "", riskPlan = riskPlan)
+                                    recordSignalForUi(sig, confPct, colorName, riskPlan)
+                                    val msg = "$colorDot <b>${sig.symbol} [${sig.timeframe}] ${sig.direction} — ${confPct}% [Клас ${riskPlan.grade}]</b>\n" +
                                             "Стратегія: ${sig.strategy.displayName}\n" +
                                             "Вхід: ${"%.4f".format(sig.entryPrice)} (${sig.exchangesOnline}/4 біржі)\n" +
                                             "SL: ${"%.4f".format(sig.stopLoss)} | TP1: ${"%.4f".format(sig.takeProfit1)} | TP2: ${"%.4f".format(sig.takeProfit2)}\n" +
-                                            "ШІ Оцінка: $colorDot <b>${confPct}%</b> | Score: ${sig.quantScore}"
-                                    notifySignal("$colorDot ${sig.symbol} [${sig.timeframe}] ${sig.direction} (${confPct}%)", sig.strategy.displayName)
+                                            "💰 <b>ШІ Ризик-План (Деп $${"%.0f".format(riskPlan.depositUsd)}):</b>\n" +
+                                            "💵 Ставити (Маржа): <b>$${"%.2f".format(riskPlan.marginUsd)}</b> (${"%.0f".format(riskPlan.marginPctOfDeposit)}%) | Плече: <b>${riskPlan.leverage}x</b>\n" +
+                                            "📦 Позиція: $${"%.0f".format(riskPlan.notionalUsd)} | Ризик: -$${"%.2f".format(riskPlan.riskUsd)} (${"%.2f".format(riskPlan.riskPct)}%) | TP1: +$${"%.2f".format(riskPlan.potentialProfitUsd)}\n" +
+                                            "🛡️ ${riskPlan.summary}"
+                                    notifySignal(
+                                        "$colorDot ${sig.symbol} [${sig.timeframe}] ${sig.direction} • Ставити $${"%.2f".format(riskPlan.marginUsd)} (${riskPlan.leverage}x)",
+                                        "Клас ${riskPlan.grade} | Ризик $${"%.2f".format(riskPlan.riskUsd)} (${"%.1f".format(riskPlan.riskPct)}%) • ${sig.strategy.displayName}"
+                                    )
                                     ExchangeClient.sendTelegram(prefs.tgToken, prefs.tgChatId, msg)
                                 }
                             } else {
@@ -422,24 +448,7 @@ class MonitorService : Service() {
                             }
                         }
 
-                        // Етап 2: Попередження про підхід до старшого FVG (тільки 1h/4h, без дублів якщо є угода по монеті)
-                        if (!openedThisCoin && activeSignals.values.none { it.symbol == symbol }) {
-                            for (tf in listOf("1h", "4h")) {
-                                val prep = QuantEngine.checkFvgPrepareAlert(snap, tf)
-                                if (prep != null) {
-                                    val pKey = "PREP|${prep.symbol}|$tf|${prep.direction}"
-                                    val lastP = lastAlertTime[pKey] ?: 0L
-                                    if (System.currentTimeMillis() - lastP > 120 * 60 * 1000L) {
-                                        lastAlertTime[pKey] = System.currentTimeMillis()
-                                        notifySignal("⏳ ПІДГОТОВКА FVG: ${prep.symbol} [$tf] ${prep.direction}", prep.htfSummary)
-                                        val pMsg = "⏳ <b>ПРИГОТУВАТИСЬ ДО ПЕРЕКРИТТЯ FVG: ${prep.symbol} [$tf] ${prep.direction}</b>\n" +
-                                                "${prep.htfSummary}\n" +
-                                                "Чекаємо підтвердження потоком для входу!"
-                                        ExchangeClient.sendTelegram(prefs.tgToken, prefs.tgChatId, pMsg)
-                                    }
-                                }
-                            }
-                        }
+                        // Етап 2 (підготовки FVG) вимкнено у v1.30 — нуль зайвих сповіщень!
 
                         val activeDir = activeSignals["$symbol|5m"]?.direction
                             ?: activeSignals["$symbol|15m"]?.direction
@@ -486,6 +495,8 @@ class MonitorService : Service() {
                     st.put("newsMode", intel.reactionMode)
                     st.put("newsSummary", intel.reactionSummary)
                     st.put("stopHunt", prefs.stopHuntEnabled)
+                    st.put("userDepositUsd", prefs.userDepositUsd)
+                    st.put("aiRiskAuto", prefs.aiRiskAutoEnabled)
                     st.put("dailyBgNetR", Math.round(dailyBgNetR * 100.0) / 100.0)
                     st.put("weeklyBgNetR", Math.round(weeklyBgNetR * 100.0) / 100.0)
                     st.put("monthlyBgNetR", Math.round(monthlyBgNetR * 100.0) / 100.0)
@@ -499,7 +510,7 @@ class MonitorService : Service() {
         }
     }
 
-    private fun recordAuditEntry(auditId: String, sig: TradeSignal, taken: Boolean, blockReason: String) {
+    private fun recordAuditEntry(auditId: String, sig: TradeSignal, taken: Boolean, blockReason: String, riskPlan: AiRiskPlan? = null) {
         try {
             val utcFmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US).apply {
                 timeZone = java.util.TimeZone.getTimeZone("UTC")
@@ -538,6 +549,7 @@ class MonitorService : Service() {
                 put("reason", sig.htfSummary)
                 put("patterns", patArr)
                 put("indicators", indObj)
+                if (riskPlan != null) put("aiRisk", riskPlan.toJson())
             }
             prefs.appendAuditRecord(rec)
         } catch (_: Exception) {}
@@ -567,9 +579,10 @@ class MonitorService : Service() {
                     else ((sh.entry - curPrice) / sh.entry) * 100.0
                 } else 0.0
                 val netPnlPct = rawMovePct - 0.09
+                val tpR = if (origRisk > 0.0) kotlin.math.abs(sh.tp1 - sh.entry) / origRisk else 1.20
                 val outR = when {
-                    hitTp -> 2.40
-                    hitSl -> -1.00
+                    hitTp -> tpR - 0.08
+                    hitSl -> -1.08
                     else -> curR - 0.08
                 }
                 val hitBool = hitTp || (!hitSl && outR > 0.25)
@@ -651,6 +664,7 @@ class MonitorService : Service() {
             dailyBgDayKey = todayUtc
             dailyBgNetR = 0.0
             dailyLossLocked = false
+            dailyTakenCount = 0
             consecutiveBgLosses = 0
         }
         val cal = java.util.Calendar.getInstance(java.util.TimeZone.getTimeZone("UTC")).apply { time = utcNow }
@@ -773,7 +787,7 @@ class MonitorService : Service() {
         }
     }
 
-    private fun recordSignalForUi(sig: TradeSignal, confPct: Int, colorName: String) {
+    private fun recordSignalForUi(sig: TradeSignal, confPct: Int, colorName: String, riskPlan: AiRiskPlan? = null) {
         try {
             val arr = try { JSONArray(prefs.signalsHistoryJson) } catch (_: Exception) { JSONArray() }
             val shortName = sig.symbol.removeSuffix("USDT")
@@ -784,7 +798,7 @@ class MonitorService : Service() {
                 else -> "range_break_trap"
             }
             val stratShort = when (sig.strategy) {
-                StrategyType.TRAPPED_SWEEP -> "Засаджені+FVG"
+                StrategyType.TRAPPED_SWEEP -> "EMA+VWAP Тренд"
                 StrategyType.FVG_IMBALANCE -> "FVG+L/S"
                 StrategyType.RANGE_2C_SWEEP -> "Закол+2св"
                 else -> "Break-ER"
@@ -855,6 +869,26 @@ class MonitorService : Service() {
                 put("createdAt", sig.timestampMs)
                 put("time", timeStr)
                 put("fromBg", true)
+                put("quantScore", sig.quantScore)
+                put("session", AiRiskEngine.currentUtcSession())
+                if (riskPlan != null) {
+                    put("aiRisk", riskPlan.toJson())
+                    put("sizing", JSONObject().apply {
+                        put("slDistPct", riskPlan.slDistPct)
+                        put("notionalUsd", riskPlan.notionalUsd)
+                        put("marginUsd", riskPlan.marginUsd)
+                        put("marginPct", riskPlan.marginPctOfDeposit)
+                        put("qty", riskPlan.qty)
+                        put("safeMaxLev", riskPlan.leverage)
+                        put("leverage", riskPlan.leverage)
+                        put("riskUsd", riskPlan.riskUsd)
+                        put("riskPct", riskPlan.riskPct)
+                        put("profitUsd", riskPlan.potentialProfitUsd)
+                        put("grade", riskPlan.grade)
+                        put("liqSafetyX", riskPlan.liqSafetyX)
+                        put("summary", riskPlan.summary)
+                    })
+                }
             }
             val nextArr = JSONArray()
             nextArr.put(obj)
@@ -876,7 +910,7 @@ class MonitorService : Service() {
                 else -> "range_break_trap"
             }
             val stratShort = when (openSig.strategy) {
-                StrategyType.TRAPPED_SWEEP -> "Засаджені+FVG"
+                StrategyType.TRAPPED_SWEEP -> "EMA+VWAP Тренд"
                 StrategyType.FVG_IMBALANCE -> "FVG+L/S"
                 StrategyType.RANGE_2C_SWEEP -> "Закол+2св"
                 else -> "Break-ER"

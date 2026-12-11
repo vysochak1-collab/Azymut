@@ -43,6 +43,20 @@ class PrefsStore(context: Context) {
         get() = prefs.getBoolean("stop_hunt", true)
         set(v) = prefs.edit().putBoolean("stop_hunt", v).apply()
 
+    var userDepositUsd: Double
+        get() {
+            val raw = prefs.getFloat("user_deposit_usd", 1000f).toDouble()
+            return if (raw.isFinite() && raw >= 10.0) raw else 1000.0
+        }
+        set(v) {
+            val safe = if (v.isFinite() && v >= 10.0) v.coerceAtMost(10_000_000.0) else 1000.0
+            prefs.edit().putFloat("user_deposit_usd", safe.toFloat()).apply()
+        }
+
+    var aiRiskAutoEnabled: Boolean
+        get() = prefs.getBoolean("ai_risk_auto", true)
+        set(v) = prefs.edit().putBoolean("ai_risk_auto", v).apply()
+
     var updateRepo: String
         get() {
             val v = prefs.getString("update_repo", "") ?: ""
@@ -543,6 +557,8 @@ class PrefsStore(context: Context) {
         root.put("appVersion", versionName)
         root.put("versionCode", versionCode)
         root.put("stopHuntEnabled", stopHuntEnabled)
+        root.put("userDepositUsd", userDepositUsd)
+        root.put("aiRiskAutoEnabled", aiRiskAutoEnabled)
         root.put("updateRepo", updateRepo)
         root.put("neuralWeightsJson", neuralWeightsJson ?: "")
         root.put("neuralMemoryJson", neuralMemoryJson ?: "")
@@ -574,6 +590,8 @@ class PrefsStore(context: Context) {
                 val repo = obj.optString("updateRepo", "")
                 if (repo.isNotBlank()) updateRepo = AppUpdater.normalizeRepo(repo)
                 if (obj.has("stopHuntEnabled")) stopHuntEnabled = obj.optBoolean("stopHuntEnabled", true)
+                if (obj.has("userDepositUsd")) userDepositUsd = obj.optDouble("userDepositUsd", 1000.0)
+                if (obj.has("aiRiskAutoEnabled")) aiRiskAutoEnabled = obj.optBoolean("aiRiskAutoEnabled", true)
                 val dateStr = obj.optString("exportedAt", "")
                 val summary = if (parts.isNotEmpty()) {
                     "Відновлено: ${parts.joinToString(", ")}" + if (dateStr.isNotBlank()) " (від $dateStr)" else ""

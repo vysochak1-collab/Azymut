@@ -24,9 +24,9 @@ data class TradeMemory(
  */
 class NeuralNet(
     val inputSize: Int = 22,
-    val h1Size: Int = 64,
-    val h2Size: Int = 32,
-    val h3Size: Int = 16
+    val h1Size: Int = 96,
+    val h2Size: Int = 48,
+    val h3Size: Int = 24
 ) {
     private var w1 = Array(inputSize) { DoubleArray(h1Size) }
     private var b1 = DoubleArray(h1Size)
@@ -61,8 +61,8 @@ class NeuralNet(
     private var sessionAdamStep: Int = 0
 
     // Схема 80/20: загальна ємність 10 000 = до 8 000 реальних (80%) + мінімум 2 000 якір симуляції (20%)
-    private val totalCapacity = 10000
-    private val minSimAnchor = 2000
+    private val totalCapacity = 20000
+    private val minSimAnchor = 4000
     private val maxRealMemory = totalCapacity - minSimAnchor // 8 000 (80%)
     private val simBuffer = ArrayDeque<TradeMemory>(totalCapacity + 16)
     private val realBuffer = ArrayDeque<TradeMemory>(maxRealMemory + 16)
@@ -354,7 +354,7 @@ class NeuralNet(
     @Synchronized
     fun serialize(): String {
         val obj = JSONObject()
-        obj.put("ver", 39)
+        obj.put("ver", 40)
         obj.put("candles", totalCandlesAnalyzed)
         obj.put("samples", totalSamplesTrained)
         obj.put("simSamples", simSamplesTrained)
@@ -385,7 +385,7 @@ class NeuralNet(
         try {
             val obj = JSONObject(jsonStr)
             val v = obj.optInt("ver", 0)
-            if (v != 39 && v != 38) { initWeights(); return }
+            if (v != 40) { initWeights(); pretrainCompleted = false; return }
             totalCandlesAnalyzed = obj.optInt("candles", 0)
             totalSamplesTrained = obj.optInt("samples", 0)
             simSamplesTrained = obj.optInt("simSamples", 0)
